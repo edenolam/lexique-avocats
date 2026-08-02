@@ -1,0 +1,6 @@
+/.idea/
+/.env
+/vendor/
+/var/database/*.sqlite
+/.phpunit.cache/
+

@@ -1,0 +1,8 @@
+parameters:
+    level: 6
+    paths:
+        - src
+        - public
+        - bin
+    tmpDir: var/phpstan
+    checkMissingCallableSignature: true

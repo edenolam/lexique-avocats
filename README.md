@@ -1,0 +1,261 @@
+# Lexique Avocats
+
+Plateforme PHP native permettant de rechercher un avocat par spécialité et géolocalisation, consulter sa fiche et prendre rendez-vous en présentiel ou en visioconférence.
+
+## Prérequis
+
+- PHP 8.3 ou supérieur avec PDO SQLite
+- Composer 2
+
+## Installation
+
+```bash
+composer install
+cp .env.example .env
+composer migrate
+composer serve
+```
+
+L'API de contrôle est ensuite disponible sur `http://localhost:8000/health`.
+
+L'interface web est disponible sur `http://localhost:8000/` ou `http://localhost:8000/app`. L'index technique des routes reste accessible sur `/api`.
+
+Le script `public/index.php` sert de contrôleur frontal : toutes les URL qui ne correspondent pas à un fichier public lui sont transmises.
+
+## Commandes
+
+```bash
+composer test
+composer migrate
+composer serve
+```
+
+## API d'identité
+
+Les requêtes d'écriture acceptent un corps JSON. Exemple d'inscription :
+
+```bash
+curl -X POST http://localhost:8000/auth/register/client \
+  -H 'Content-Type: application/json' \
+  -d '{"email":"client@example.com","password":"MotDePasse123"}'
+```
+
+Routes disponibles :
+
+- `POST /auth/register/client`
+- `POST /auth/register/lawyer`
+- `POST /auth/login`
+- `POST /auth/logout`
+- `GET /auth/me`
+
+## Fiches avocats
+
+- `GET /specialties` : référentiel des spécialités
+- `PUT /lawyer/profile` : création ou modification de la fiche de l'avocat connecté
+- `GET /lawyers/{id}` : consultation d'une fiche publiée, ou de son propre brouillon
+
+Exemple de fiche :
+
+```json
+{
+  "first_name": "Jeanne",
+  "last_name": "Martin",
+  "bar_name": "Barreau de Paris",
+  "registration_number": "BAR-12345",
+  "biography": "Avocate en droit de la famille.",
+  "address_line": "1 rue de Paris",
+  "postal_code": "75001",
+  "city": "Paris",
+  "latitude": 48.8566,
+  "longitude": 2.3522,
+  "accepts_video": true,
+  "accepts_in_person": true,
+  "specialty_ids": [1]
+}
+```
+
+Une nouvelle fiche reste au statut `draft` jusqu'à sa soumission et sa validation administrative.
+
+### Publication et recherche
+
+- `POST /lawyer/profile/submit` : soumettre sa fiche complète
+- `POST /admin/lawyers/{id}/approve` : publier une fiche
+- `POST /admin/lawyers/{id}/reject` : rejeter avec un corps `{"reason":"..."}`
+- `GET /lawyers` : rechercher les fiches publiées
+
+Filtres de recherche disponibles : `city`, `specialty_id`, `latitude`, `longitude`, `radius_km`, `page` et `per_page`. Le rayon maximal est de 300 km et une page contient au maximum 50 résultats.
+
+Exemple :
+
+```text
+GET /lawyers?specialty_id=1&latitude=48.8566&longitude=2.3522&radius_km=20
+```
+
+### Premier administrateur
+
+Le rôle administrateur n'est jamais proposé par l'inscription publique. Après les migrations, créez-le en passant le mot de passe par une variable d'environnement :
+
+```bash
+ADMIN_PASSWORD='UnMotDePasseSolide123' composer create-admin -- admin@example.com
+```
+
+## Prestations et tarifs
+
+Routes réservées à l'avocat connecté :
+
+- `POST /lawyer/services` : créer une prestation
+- `GET /lawyer/services` : lister toutes ses prestations
+- `PUT /lawyer/services/{id}` : modifier une prestation
+- `DELETE /lawyer/services/{id}` : désactiver une prestation
+- `POST /lawyer/services/{id}/activate` : réactiver une prestation
+
+Route publique :
+
+- `GET /lawyers/{id}/services` : prestations actives d'une fiche publiée
+
+Le tarif est transmis et enregistré en centimes d'euro. Les modes acceptés sont `video`, `in_person` et `both`.
+
+```json
+{
+  "title": "Première consultation",
+  "description": "Analyse initiale du dossier",
+  "duration_minutes": 60,
+  "price_cents": 15000,
+  "mode": "both"
+}
+```
+
+## Disponibilités
+
+Routes réservées à l'avocat connecté :
+
+- `PUT /lawyer/availability/weekly` : remplacer les plages hebdomadaires et le fuseau horaire
+- `GET /lawyer/availability` : consulter son planning et ses absences
+- `POST /lawyer/availability/time-off` : ajouter une absence au format ISO 8601
+- `DELETE /lawyer/availability/time-off/{id}` : supprimer une absence
+
+Route publique :
+
+- `GET /lawyers/{id}/slots?service_id=1&from=2026-08-03&to=2026-08-10`
+
+Les jours utilisent la norme ISO : `1` pour lundi et `7` pour dimanche. La génération est limitée à 31 jours et adapte les créneaux à la durée de la prestation.
+
+```json
+{
+  "timezone": "Europe/Paris",
+  "rules": [
+    {"weekday": 1, "start_time": "09:00", "end_time": "12:00"},
+    {"weekday": 1, "start_time": "14:00", "end_time": "18:00"}
+  ]
+}
+```
+
+## Rendez-vous
+
+Routes accessibles selon le rôle et la propriété du rendez-vous :
+
+- `POST /appointments` : réserver un créneau avec un compte client
+- `GET /appointments` : agenda du client ou de l'avocat connecté
+- `POST /appointments/{id}/cancel` : annuler avec un motif
+- `PUT /appointments/{id}/reschedule` : reporter atomiquement le rendez-vous
+
+```json
+{
+  "lawyer_id": 1,
+  "service_id": 1,
+  "mode": "video",
+  "start_at": "2026-08-03T09:00:00+02:00"
+}
+```
+
+Le tarif est figé au moment de la réservation. Les rendez-vous sont renvoyés en UTC, tandis que les créneaux publics conservent le fuseau horaire de l'avocat. Une transaction et une contrainte en base empêchent les doubles réservations.
+
+## Sécurité HTTP et CSRF
+
+Les routes `POST`, `PUT` et `DELETE` exigent l'en-tête `X-CSRF-Token`, à l'exception de la connexion et des inscriptions publiques. Le jeton et le cookie de session doivent provenir de la même requête :
+
+```bash
+curl -c cookies.txt http://localhost:8000/auth/csrf
+curl -b cookies.txt \
+  -H 'X-CSRF-Token: LE_JETON_RECU' \
+  -X POST http://localhost:8000/auth/logout
+```
+
+La connexion est limitée à cinq échecs par couple adresse e-mail/adresse IP sur une fenêtre de quinze minutes. Une connexion réussie remet le compteur à zéro. Toutes les réponses comportent des en-têtes de sécurité et désactivent leur mise en cache.
+
+## Notifications
+
+- `GET /notifications` : consulter les 100 dernières notifications
+- `GET /notifications?unread_only=true` : consulter uniquement les non-lues
+- `POST /notifications/{id}/read` : marquer sa propre notification comme lue
+
+Les confirmations, reports et annulations créent des notifications pour le client et l'avocat. Un rappel externe est programmé 24 heures avant le rendez-vous et automatiquement annulé lorsque le rendez-vous est annulé ou reporté.
+
+Les événements externes utilisent une Outbox enregistrée dans la même transaction que le rendez-vous. Le worker de développement affiche les événements sur sa sortie standard :
+
+```bash
+composer notifications:dispatch
+```
+
+L'interface `NotificationSender` permettra de remplacer cet adaptateur par un fournisseur e-mail, SMS ou push sans modifier les cas d'utilisation.
+
+## Visioconférence
+
+- `POST /appointments/{id}/video-access` : générer un lien signé pour un participant
+- `GET /video/join?token=...` : valider le lien et obtenir la salle autorisée
+
+L'accès est réservé au client et à l'avocat du rendez-vous, uniquement pour un rendez-vous vidéo confirmé. La salle est accessible de 15 minutes avant le début à 30 minutes après la fin. Le jeton est signé, lié à l'utilisateur et expire à la fermeture de cette fenêtre.
+
+Définissez impérativement un secret aléatoire d'au moins 32 caractères :
+
+```dotenv
+VIDEO_TOKEN_SECRET=un-secret-aleatoire-long-et-prive
+```
+
+L'adaptateur `LocalVideoRoomProvider` fournit actuellement des identifiants de salle opaques pour le développement. L'interface `VideoRoomProvider` est le point d'intégration prévu pour un fournisseur WebRTC réel. La configuration de production refuse de démarrer sans secret vidéo explicite.
+
+## Paiements
+
+- `POST /appointments/{id}/payment` avec `Idempotency-Key` : créer ou retrouver une intention
+- `GET /appointments/{id}/payment` : consulter son paiement
+- `POST /webhooks/payments/local` avec `X-Payment-Signature` : confirmer un paiement
+
+Le montant provient exclusivement du tarif figé dans le rendez-vous. Une clé d'idempotence est obligatoire et un événement webhook ne peut être traité qu'une fois. Lorsqu'un rendez-vous payé est annulé, son paiement passe au statut `refunded` via le fournisseur abstrait.
+
+```dotenv
+PAYMENT_WEBHOOK_SECRET=un-secret-webhook-aleatoire-et-prive
+```
+
+`LocalPaymentGateway` sert au développement. L'interface `PaymentGateway` permet de brancher un prestataire réel. Les secrets vidéo et paiement sont obligatoires en production.
+
+## Administration
+
+Routes réservées au rôle `admin` :
+
+- `GET /admin/dashboard` : volumes utilisateurs, modération, rendez-vous et chiffre d'affaires encaissé
+- `GET /admin/users?role=client`
+- `GET /admin/lawyers?status=pending_approval`
+- `GET /admin/appointments?status=confirmed`
+- `GET /admin/payments?status=succeeded`
+
+Toutes les listes acceptent `page` et `per_page`, avec un maximum de 100 éléments. Les réponses ne contiennent ni mot de passe, ni référence fournisseur privée, ni clé d'idempotence.
+
+## Qualité et observabilité
+
+```bash
+composer cs:check  # conformité PSR-12
+composer cs:fix    # correction automatique
+composer analyse   # PHPStan niveau 6
+composer quality   # style, analyse et tests
+```
+
+Chaque réponse contient `X-Request-ID`. Un identifiant sûr fourni par le client est propagé ; sinon l'application en génère un. Les requêtes et erreurs sont journalisées en JSON sur `stderr`, sans corps HTTP, mot de passe, jeton ou signature. En production, les messages d'exception sont masqués dans les logs.
+
+## Architecture
+
+- `Domain` : règles métier et objets métier indépendants
+- `Application` : cas d'utilisation
+- `Infrastructure` : base de données et adaptateurs techniques
+- `Presentation` : transport HTTP, requêtes, réponses et routage
+
+Les dépendances vont de l'extérieur vers le domaine. Le domaine ne dépend ni de PDO ni du protocole HTTP.

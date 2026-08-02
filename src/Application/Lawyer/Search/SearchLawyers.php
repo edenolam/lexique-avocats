@@ -1,0 +1,20 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Application\Lawyer\Search;
+
+use App\Application\Lawyer\Port\LawyerProfileRepository;
+
+final readonly class SearchLawyers
+{
+    public function __construct(private LawyerProfileRepository $profiles)
+    {
+    }
+
+    /** @return list<LawyerSearchResult> */
+    public function execute(LawyerSearchCriteria $criteria): array
+    {
+        return $this->profiles->search($criteria);
+    }
+}

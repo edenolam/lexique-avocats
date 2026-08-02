@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Trouvez un avocat proche de vous et prenez rendez-vous en ligne.">
+  <title>Lexique Avocats — Le droit, plus accessible</title>
+  <link rel="stylesheet" href="/assets/app.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <header class="site-header">
+    <a class="brand" href="/app" aria-label="Lexique Avocats, accueil">
+      <span class="brand-mark">L</span><span>Lexique <strong>Avocats</strong></span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a href="#search">Trouver un avocat</a>
+      <a href="#how">Comment ça marche</a>
+      <button class="button button-ghost" id="accountButton" type="button">Se connecter</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">Votre besoin juridique mérite la bonne expertise</p>
+        <h1>Le bon avocat.<br><em>Au bon moment.</em></h1>
+        <p class="hero-lead">Comparez les spécialités, consultez les disponibilités et prenez rendez-vous en cabinet ou en visioconférence.</p>
+        <div class="trust-row"><span>✓ Profils vérifiés</span><span>✓ Réservation sécurisée</span><span>✓ Tarifs transparents</span></div>
+      </div>
+
+      <form class="search-card" id="search" aria-label="Rechercher un avocat">
+        <div class="field">
+          <label for="specialty">Dans quel domaine ?</label>
+          <select id="specialty" name="specialty_id"><option value="">Toutes les spécialités</option></select>
+        </div>
+        <div class="field">
+          <label for="city">Où ?</label>
+          <div class="input-action">
+            <input id="city" name="city" autocomplete="address-level2" placeholder="Paris, Lyon, Bordeaux…">
+            <button id="locateButton" type="button" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button>
+          </div>
+        </div>
+        <button class="button button-primary button-large" type="submit">Rechercher <span>→</span></button>
+        <p class="form-note" id="locationStatus" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <section class="results-section" id="resultsSection" hidden>
+      <div class="section-heading">
+        <div><p class="eyebrow">Résultats</p><h2 id="resultsTitle">Avocats disponibles</h2></div>
+        <span id="resultCount" class="count-pill"></span>
+      </div>
+      <div id="results" class="lawyer-grid" aria-live="polite"></div>
+    </section>
+
+    <section class="how" id="how">
+      <div class="section-heading"><div><p class="eyebrow">Simple et rassurant</p><h2>Votre rendez-vous en trois étapes</h2></div></div>
+      <div class="steps">
+        <article><span>01</span><h3>Décrivez votre besoin</h3><p>Choisissez le domaine de droit et votre zone géographique.</p></article>
+        <article><span>02</span><h3>Comparez sereinement</h3><p>Expertise, tarifs, modes de consultation et disponibilités.</p></article>
+        <article><span>03</span><h3>Réservez en ligne</h3><p>Sélectionnez un créneau et recevez immédiatement votre confirmation.</p></article>
+      </div>
+    </section>
+  </main>
+
+  <footer><span>© 2026 Lexique Avocats</span><span>Une plateforme pensée pour rendre le droit plus accessible.</span></footer>
+
+  <dialog id="authDialog">
+    <button class="dialog-close" type="button" aria-label="Fermer">×</button>
+    <div id="authForms">
+      <p class="eyebrow">Espace sécurisé</p><h2>Bienvenue</h2>
+      <div class="tabs" role="tablist"><button class="active" data-tab="login">Connexion</button><button data-tab="register">Créer un compte</button></div>
+      <form id="loginForm" class="auth-form">
+        <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+        <label>Mot de passe<input name="password" type="password" autocomplete="current-password" required></label>
+        <button class="button button-primary" type="submit">Se connecter</button>
+      </form>
+      <form id="registerForm" class="auth-form" hidden>
+        <label>Je suis<select name="role"><option value="client">Un particulier</option><option value="lawyer">Un avocat</option></select></label>
+        <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+        <label>Mot de passe<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+        <small>12 caractères minimum, avec majuscule, minuscule et chiffre.</small>
+        <button class="button button-primary" type="submit">Créer mon compte</button>
+      </form>
+      <p class="form-error" id="authError" aria-live="assertive"></p>
+    </div>
+    <div id="accountPanel" hidden>
+      <p class="eyebrow">Mon espace</p><h2 id="accountEmail"></h2><p id="accountRole" class="role-pill"></p>
+      <div class="account-actions"><a class="button button-primary" id="dashboardLink" href="#">Accéder à mon tableau de bord</a><button class="button button-ghost" id="logoutButton">Se déconnecter</button></div>
+    </div>
+  </dialog>
+</body>
+</html>
