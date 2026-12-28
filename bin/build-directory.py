@@ -50,9 +50,9 @@ def build(source, date, output):
     with open(source, encoding="cp1252", errors="replace", newline="") as stream:
         reader = csv.reader(stream, delimiter=";")
         header = next(reader)
-        if header[:3] + [header[5]] + header[7:12] != [
+        if header[:3] + [header[5]] + header[7:14] != [
             "NomBarreau", "avNom", "avPrenom", "cbAdresse1", "cbCp", "cbVille",
-            "spLibelle1", "spLibelle2", "spLibelle3"
+            "spLibelle1", "spLibelle2", "spLibelle3", "acDateSerment", "avLang"
         ]:
             raise ValueError("Format CNB inconnu")
         for row in reader:
@@ -65,8 +65,14 @@ def build(source, date, output):
             bar, last, first, postal, city, *specialties = fields
             key = normalize(city).split(" CEDEX")[0]
             address = (normalize(row[5]), postal, key)
+            try:
+                oath = datetime.datetime.strptime(row[12].strip(), "%Y%m%d").date().isoformat()
+            except ValueError:
+                oath = None
+            languages = ", ".join(dict.fromkeys(v.strip() for v in row[13].split(",") if v.strip()))
             records.append((address, (bar, last, first, postal, city, key,
-                            "|".join(filter(None, specialties)), date, normalize(first + " " + last))))
+                            "|".join(filter(None, specialties)), date, normalize(first + " " + last),
+                            row[5].strip(), oath, languages)))
     addresses = sorted({a for a, _ in records if all(a) and re.fullmatch("[0-9]{5}", a[1])})
     coords = geocode(addresses)
     pathlib.Path(output).touch(mode=0o600, exist_ok=False)
@@ -74,8 +80,8 @@ def build(source, date, output):
     db.execute("""CREATE TABLE directory (
         bar_name TEXT, last_name TEXT, first_name TEXT, postal_code TEXT,
         city TEXT, city_key TEXT, specialties TEXT, snapshot TEXT, name_key TEXT,
-        latitude REAL, longitude REAL)""")
-    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        street TEXT, oath_date TEXT, languages TEXT, latitude REAL, longitude REAL)""")
+    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (data + coords.get(address, (None, None)) for address, data in records))
     db.execute("CREATE INDEX names ON directory(last_name,first_name)")
     db.execute("CREATE INDEX cities ON directory(city_key,last_name,first_name)")

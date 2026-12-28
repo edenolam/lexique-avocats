@@ -281,3 +281,9 @@ Le workflow **Actualisation CNB** vérifie chaque jour à 03 h 37 UTC si le CNB 
 Le traitement envoie les adresses professionnelles dédoublonnées au géocodeur IGN, sans les champs nom ni prénom. Une position est retenue pour une correspondance au numéro, de même code postal et de score au moins égal à 0,75. La mise à jour est bloquée si la couverture descend sous 80 %, si moins de 160 barreaux sont représentés, si le nombre de fiches sort de la plage de 95 à 115 % du précédent ou si SQLite échoue au contrôle d’intégrité. En cas d’échec, consulter le journal du workflow avant de relancer. Pour construire une base initiale, exécuter `python3 bin/build-directory.py fichier.csv AAAA-MM-JJ /tmp/cnb-nouveau.sqlite` avec le CSV original, sa date et un chemin libre.
 
 La recherche `GET /lawyers?name=dupont&city=Paris` combine les termes du nom et du prénom dans les deux sens. Les fiches CNB indiquent la source, la date et les spécialités, sans identifiant de réservation. Les profils publiés restent prioritaires. Avec `latitude`, `longitude` et `radius_km`, seules les fiches localisées sont retournées, par distance dans chaque groupe.
+
+## Carte des résultats
+
+La carte Leaflet 1.9.4 regroupe les cabinets proches de la page courante. Un clic sur un repère ouvre la fiche et donne accès aux autres avocats du groupe. Les fiches sans coordonnées restent consultables depuis la liste. Les champs professionnels supplémentaires sont renseignés lors de la construction de la base CNB.
+
+Leaflet est servi localement avec sa licence dans `public/assets/leaflet/`. Le navigateur demande les tuiles de la zone affichée à [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/). Les noms et les filtres de recherche ne sont pas transmis dans les requêtes de tuiles.

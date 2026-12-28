@@ -75,6 +75,7 @@ async function search(target, scroll = true) {
   const section = $('#resultsSection');
   const container = $('#results');
   section.hidden = false;
+  directory.reset();
   container.innerHTML = '<div class="empty-state">Recherche en cours…</div>';
   if (scroll) section.scrollIntoView({ behavior: 'smooth' });
   try {
@@ -90,30 +91,29 @@ async function search(target, scroll = true) {
 
 function renderLawyers(lawyers) {
   $('#resultCount').textContent = `${lawyers.length} résultat${lawyers.length > 1 ? 's' : ''}`;
+  directory.show(lawyers);
   if (!lawyers.length) {
     $('#results').innerHTML = '<div class="empty-state"><strong>Aucun avocat trouvé.</strong><br>Élargissez votre zone ou choisissez une autre spécialité.</div>';
     return;
   }
-  $('#results').innerHTML = lawyers.map((lawyer) => {
+  $('#results').innerHTML = lawyers.map((lawyer, index) => {
+    const detail = `<button type="button" class="button button-ghost profile-link" data-profile="${index}">Voir la fiche →</button>`;
     if (lawyer.source === 'CNB') {
       const location = [lawyer.address.postal_code, lawyer.address.city].filter(Boolean).join(' ');
-      const { latitude, longitude } = lawyer.address;
-      const map = Number.isFinite(latitude) && Number.isFinite(longitude)
-        ? `<a href="https://www.openstreetmap.org/?mlat=${latitude}&amp;mlon=${longitude}#map=17/${latitude}/${longitude}" target="_blank" rel="noopener noreferrer">Voir le cabinet sur la carte ↗</a>` : '';
       const distance = lawyer.distance_km == null ? '' : ` · ${lawyer.distance_km} km`;
       const date = lawyer.snapshot.split('-').reverse().join('/');
       return `<article class="lawyer-card">
         <div><p class="eyebrow">Barreau de ${escapeHtml(lawyer.bar_name)}</p>
         <h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div>
         <p class="lawyer-meta">${escapeHtml(location)}${distance}</p>
-        ${map}
         <div class="lawyer-modes">${lawyer.specialties.map(s => `<span>${escapeHtml(s)}</span>`).join('')}</div>
         <small>CNB · ${escapeHtml(date)} · Sans réservation en ligne</small>
+        ${detail}
       </article>`;
     }
     const modes = [lawyer.consultation_modes.video && 'Visioconférence', lawyer.consultation_modes.in_person && 'En cabinet'].filter(Boolean);
     const distance = lawyer.distance_km == null ? '' : ` · ${lawyer.distance_km} km`;
-    return `<article class="lawyer-card"><div><p class="eyebrow">${escapeHtml(lawyer.bar_name)}</p><h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div><p class="lawyer-meta">${escapeHtml(lawyer.address.city)}${distance}</p><div class="lawyer-modes">${modes.map(mode => `<span>${mode}</span>`).join('')}</div><button class="button button-primary" data-lawyer="${lawyer.id}">Voir les disponibilités</button></article>`;
+    return `<article class="lawyer-card"><div><p class="eyebrow">${escapeHtml(lawyer.bar_name)}</p><h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div><p class="lawyer-meta">${escapeHtml(lawyer.address.city)}${distance}</p><div class="lawyer-modes">${modes.map(mode => `<span>${mode}</span>`).join('')}</div><button class="button button-primary" data-lawyer="${lawyer.id}">Voir les disponibilités</button>${detail}</article>`;
   }).join('');
 }
 

@@ -73,7 +73,10 @@ final readonly class CnbDirectory
                 'bar_name' => $row['bar_name'],
                 'first_name' => $row['first_name'],
                 'last_name' => $row['last_name'],
+                'oath_date' => $row['oath_date'] ?? null,
+                'languages' => $row['languages'] ?? null,
                 'address' => [
+                    'line' => $row['street'] ?? null,
                     'city' => $row['city'], 'postal_code' => $row['postal_code'],
                     'latitude' => $row['latitude'], 'longitude' => $row['longitude'],
                 ],
