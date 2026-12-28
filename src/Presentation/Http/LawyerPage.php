@@ -78,6 +78,18 @@ final class LawyerPage
                 . ' · Licence Ouverte 2.0. Les disponibilités ne figurent pas dans cet annuaire.';
         }
 
+        $related = [];
+        foreach (DirectoryLinks::categories($row) as $path => [$parent, $label]) {
+            $text = match ($parent) {
+                '/barreaux' => 'Barreau de ' . $label,
+                '/avocats/villes' => 'Avocats à ' . $label,
+                '/avocats/specialites' => $label,
+                default => $label . ' à ' . $city,
+            };
+            $related[] = '<a href="' . $escape($path) . '">' . $escape($text) . '</a>';
+        }
+        $links = implode(' · ', $related);
+
         return <<<HTML
         <!doctype html>
         <html lang="fr">
@@ -112,6 +124,7 @@ final class LawyerPage
                 <aside><h2>Cabinet</h2><address>$street<br>$town</address>$map</aside>
               </div>
             </article>
+            <nav aria-label="Explorer l’annuaire"><a href="/avocats/france">Tous les avocats</a> · $links</nav>
             <p class="source">$source</p>
           </main>
         </body>

@@ -159,6 +159,9 @@ $webApplication = static fn (Request $request) => Response::html(
 );
 $router->get('/', $webApplication);
 $router->get('/app', $webApplication);
+$router->get("/barreaux", [$publicDirectory, "browse"]);
+$router->get("/barreaux/{bar}", [$publicDirectory, "browse"]);
+$router->get("/avocats/{city}/{specialty}", [$publicDirectory, "browse"]);
 $router->get('/avocats/{slug}', [$publicDirectory, 'show']);
 $router->get('/robots.txt', [$publicDirectory, 'robots']);
 $router->get('/sitemap.xml', [$publicDirectory, 'index']);

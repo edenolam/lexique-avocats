@@ -10,7 +10,7 @@ use PDO;
 
 final readonly class CnbDirectory
 {
-    private const SPECIALTIES = [
+    public const SPECIALTIES = [
         'Droit de la famille' => 'Droit de la famille, des personnes et de leur patrimoine',
         'Droit fiscal' => 'Droit fiscal et droit douanier',
         'Droit des affaires' => 'Droit commercial, des affaires et de la concurrence',
