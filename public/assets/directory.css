@@ -1,0 +1,56 @@
+.results-section { scroll-margin-top: 80px; padding-top: 48px; }
+.directory { margin: 0 0 24px; }
+.directory:has(#mapPanel:not([hidden])) {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
+  gap: 28px;
+  align-items: start;
+}
+#mapPanel {
+  grid-area: 1 / 2;
+  position: sticky;
+  top: 98px;
+  isolation: isolate;
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  overflow: hidden;
+}
+.map-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; font-size: 14px; }
+#recenter { border: 0; background: var(--sage); padding: 7px 12px; color: var(--green-dark); border-radius: 20px; cursor: pointer; }
+#map { height: clamp(280px, 60vh, 640px); background: var(--sage); }
+#mapHint { color: var(--muted); font-size: 13px; margin: 12px 18px; }
+#map .office-pin {
+  display: grid;
+  place-items: center;
+  background: var(--green-dark);
+  color: white;
+  border: 3px solid white;
+  border-radius: 50%;
+  box-shadow: 0 2px 9px #102e3355;
+  font: bold 15px system-ui, sans-serif;
+}
+#map .office-pin span { width: 10px; height: 10px; border-radius: 50%; background: white; }
+#map .grouped { background: #884b12; }
+#map .office-pin:is(:focus-visible,:hover,.highlight) { outline: 4px solid var(--gold); }
+#mapPanel:not([hidden]) + .directory-list .lawyer-grid { grid-template-columns: minmax(0,1fr); gap: 14px; }
+.directory-list { min-width: 0; }
+.directory-list .lawyer-card { gap: 12px; overflow-wrap: anywhere; }
+.directory-list .lawyer-card p { margin: 0; }
+.lawyer-modes:empty { display: none; }
+.directory-list .section-heading { margin-top: 22px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.directory-list .button:disabled { opacity: .5; cursor: default; }
+.directory + p { font-size: 14px; color: var(--muted); }
+.directory + p a { text-decoration: underline; }
+#profileDialog { color: var(--ink); width: min(520px, calc(100% - 32px)); max-height: 85dvh; overflow-wrap: anywhere; }
+#profileDialog dt { color: var(--muted); font-size: 13px; margin-top: 14px; }
+#profileDialog dd { margin: 2px 0; font-weight: 500; }
+#profileGroup button { display: block; width: 100%; padding: 12px 0; border: 0; border-top: 1px solid var(--line); background: white; color: var(--green); text-align: left; cursor: pointer; }
+#profileGroup button:hover { text-decoration: underline; }
+@media (max-width: 900px) {
+  .directory:has(#mapPanel:not([hidden])) { display: block; }
+  #mapPanel { position: relative; top: auto; margin-bottom: 20px; }
+  #map { height: 40vh; min-height: 250px; }
+  #profileDialog { padding: 24px; }
+  .directory-list .section-heading .button { font-size: 13px; padding: 9px; }
+}

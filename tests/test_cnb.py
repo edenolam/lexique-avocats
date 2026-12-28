@@ -20,6 +20,22 @@ update = module("refresh-cnb")
 
 
 class DirectoryTest(unittest.TestCase):
+    def test_public_details(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            source = Path(tmp) / "export.csv"
+            target = Path(tmp) / "test.sqlite"
+            source.write_text(
+                "NomBarreau;avNom;avPrenom;cbRaisonSociale;cbSiretSiren;cbAdresse1;cbAdresse2;"
+                "cbCp;cbVille;spLibelle1;spLibelle2;spLibelle3;acDateSerment;avLang\n"
+                "PARIS;TEST;Alice;;;1 rue Exemple;;75001;Paris;;;;20200229;Français, Anglais,Français\n",
+                encoding="cp1252")
+            with patch.object(builder, "geocode", return_value={}):
+                builder.build(source, "2026-12-15", target)
+            db = sqlite3.connect(target)
+            self.assertEqual(db.execute("SELECT street,oath_date,languages,latitude FROM directory").fetchone(),
+                             ("1 rue Exemple", "2020-02-29", "Français, Anglais", None))
+            db.close()
+
     def test_geocode(self):
         rows = (b"id,result_type,result_postcode,result_score,latitude,longitude\n"
                 b"0,housenumber,75001,0.9,48,2\n1,street,75001,0.9,48,2\n"

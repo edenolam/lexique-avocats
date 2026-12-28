@@ -5,8 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Recherchez un avocat en France par ville et par spécialité.">
   <title>Lexique Avocats — Le droit, plus accessible</title>
+  <link rel="stylesheet" href="/assets/leaflet/leaflet.css">
   <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js?v=cnb2" defer></script>
+  <link rel="stylesheet" href="/assets/directory.css">
+  <script src="/assets/leaflet/leaflet.js" defer></script>
+  <script src="/assets/directory.js" defer></script>
+  <script src="/assets/app.js?v=map1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -55,13 +59,25 @@
         <div><p class="eyebrow">Résultats</p><h2 id="resultsTitle">Annuaire des avocats</h2></div>
         <span id="resultCount" class="count-pill"></span>
       </div>
-      <p>Les fiches CNB proviennent de l’<a href="https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france">annuaire du Conseil national des barreaux</a> (Licence Ouverte 2.0). Seules les spécialités déclarées y figurent. La recherche à proximité utilise les adresses géocodées par l’IGN (Base Adresse Nationale). Les distances sont à vol d’oiseau.</p>
-      <div id="results" class="lawyer-grid" aria-live="polite"></div>
-      <div class="section-heading">
-        <button type="button" class="button" id="previousPage">← Précédent</button>
-        <span id="currentPage"></span>
-        <button type="button" class="button" id="nextPage">Suivant →</button>
+      <div class="directory">
+        <aside id="mapPanel" hidden aria-label="Localisation des cabinets">
+          <div class="map-bar">
+            <strong id="mapCount"></strong>
+            <button type="button" id="recenter">Recentrer</button>
+          </div>
+          <div id="map" role="region" aria-label="Carte interactive des avocats de cette page"></div>
+          <p id="mapHint" aria-live="polite"></p>
+        </aside>
+        <div class="directory-list">
+          <div id="results" class="lawyer-grid" aria-live="polite"></div>
+          <div class="section-heading">
+            <button type="button" class="button" id="previousPage">← Précédent</button>
+            <span id="currentPage"></span>
+            <button type="button" class="button" id="nextPage">Suivant →</button>
+          </div>
+        </div>
       </div>
+      <p>Les fiches CNB proviennent de l’<a href="https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france">annuaire du Conseil national des barreaux</a> (Licence Ouverte 2.0). Seules les spécialités déclarées y figurent. La recherche à proximité utilise les adresses géocodées par l’IGN (Base Adresse Nationale). Les distances sont à vol d’oiseau.</p>
     </section>
 
     <section class="how" id="how">
@@ -99,6 +115,11 @@
       <p class="eyebrow">Mon espace</p><h2 id="accountEmail"></h2><p id="accountRole" class="role-pill"></p>
       <div class="account-actions"><a class="button button-primary" id="dashboardLink" href="#">Accéder à mon tableau de bord</a><button class="button button-ghost" id="logoutButton">Se déconnecter</button></div>
     </div>
+  </dialog>
+  <dialog id="profileDialog" aria-labelledby="profileName">
+    <form method="dialog"><button class="dialog-close" aria-label="Fermer la fiche">×</button></form>
+    <div id="profileContent"></div>
+    <div id="profileGroup"></div>
   </dialog>
 </body>
 </html>
