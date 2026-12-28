@@ -16,7 +16,11 @@ final readonly class LawyerSearchCriteria
         public ?float $radiusKm = null,
         public int $page = 1,
         public int $perPage = 20,
+        public ?string $name = null,
     ) {
+        if (mb_strlen($name ?? '') > 100 || ($name !== null && trim($name) !== '' && !self::key($name))) {
+            throw new InvalidArgumentException('Le nom recherché est invalide.');
+        }
         if (($latitude === null) !== ($longitude === null)) {
             throw new InvalidArgumentException('La latitude et la longitude doivent être fournies ensemble.');
         }
@@ -32,5 +36,23 @@ final readonly class LawyerSearchCriteria
         if ($page < 1 || $perPage < 1 || $perPage > 50) {
             throw new InvalidArgumentException('La pagination est invalide.');
         }
+    }
+
+    public static function key(string $text): string
+    {
+        $text = strtr(mb_strtoupper($text), [
+            'Œ' => 'OE', 'Æ' => 'AE', 'À' => 'A', 'Á' => 'A', 'Â' => 'A', 'Ä' => 'A', 'Ã' => 'A',
+            'Ç' => 'C', 'É' => 'E', 'È' => 'E', 'Ê' => 'E', 'Ë' => 'E', 'Î' => 'I', 'Ï' => 'I',
+            'Í' => 'I', 'Ô' => 'O', 'Ö' => 'O', 'Ó' => 'O', 'Ù' => 'U', 'Û' => 'U', 'Ü' => 'U',
+            'Ú' => 'U', 'Ÿ' => 'Y', 'Ñ' => 'N',
+        ]);
+        return trim((string) preg_replace('/[^A-Z0-9]+/', ' ', $text));
+    }
+
+    /** @return list<string> */
+    public function terms(): array
+    {
+        $key = self::key($this->name ?? '');
+        return $key === '' ? [] : explode(' ', $key);
     }
 }

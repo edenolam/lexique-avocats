@@ -60,6 +60,8 @@ $('#nextPage').addEventListener('click', () => search(page + 1));
 async function search(target, scroll = true) {
   const request = ++requestNumber;
   const params = new URLSearchParams();
+  const name = $('#lawyerName').value.trim();
+  if (name) params.set('name', name);
   const specialty = $('#specialty').value;
   const city = $('#city').value.trim();
   if (specialty) params.set('specialty_id', specialty);
@@ -95,11 +97,16 @@ function renderLawyers(lawyers) {
   $('#results').innerHTML = lawyers.map((lawyer) => {
     if (lawyer.source === 'CNB') {
       const location = [lawyer.address.postal_code, lawyer.address.city].filter(Boolean).join(' ');
+      const { latitude, longitude } = lawyer.address;
+      const map = Number.isFinite(latitude) && Number.isFinite(longitude)
+        ? `<a href="https://www.openstreetmap.org/?mlat=${latitude}&amp;mlon=${longitude}#map=17/${latitude}/${longitude}" target="_blank" rel="noopener noreferrer">Voir le cabinet sur la carte ↗</a>` : '';
+      const distance = lawyer.distance_km == null ? '' : ` · ${lawyer.distance_km} km`;
       const date = lawyer.snapshot.split('-').reverse().join('/');
       return `<article class="lawyer-card">
         <div><p class="eyebrow">Barreau de ${escapeHtml(lawyer.bar_name)}</p>
         <h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div>
-        <p class="lawyer-meta">${escapeHtml(location)}</p>
+        <p class="lawyer-meta">${escapeHtml(location)}${distance}</p>
+        ${map}
         <div class="lawyer-modes">${lawyer.specialties.map(s => `<span>${escapeHtml(s)}</span>`).join('')}</div>
         <small>CNB · ${escapeHtml(date)} · Sans réservation en ligne</small>
       </article>`;
@@ -126,7 +133,8 @@ $('#locateButton').addEventListener('click', () => {
   navigator.geolocation.getCurrentPosition(({ coords }) => {
     state.coordinates = { latitude: coords.latitude.toFixed(6), longitude: coords.longitude.toFixed(6) };
     $('#city').value = 'Autour de moi';
-    status.textContent = 'Position utilisée dans un rayon de 50 km.';
+    status.textContent = 'Rayon de 50 km. Effacez le champ pour désactiver la localisation.';
+    search(1);
   }, () => { status.textContent = 'Impossible d’obtenir votre position.'; }, { timeout: 8000 });
 });
 

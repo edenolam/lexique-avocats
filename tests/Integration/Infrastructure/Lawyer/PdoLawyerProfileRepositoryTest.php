@@ -32,8 +32,8 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
         self::assertIsString($path);
         try {
             $db = new PDO('sqlite:' . $path);
-            $db->exec('CREATE TABLE directory(bar_name,last_name,first_name,postal_code,city,city_key,specialties,snapshot)');
-            $db->exec("INSERT INTO directory VALUES ('PARIS','TEST','Alice','75001','PARIS','PARIS','Droit pénal','2026-12-15')");
+            $db->exec('CREATE TABLE directory(bar_name,last_name,first_name,postal_code,city,city_key,specialties,snapshot,name_key,latitude REAL,longitude REAL)');
+            $db->exec("INSERT INTO directory VALUES ('PARIS','TEST','Alice','75001','PARIS','PARIS','Droit pénal','2026-12-15','ALICE TEST',48.8,2.3)");
             $repository = new PdoLawyerProfileRepository($this->connection, new CnbDirectory($path));
             $items = $repository->search(new LawyerSearchCriteria(city: 'Paris', specialtyId: 2));
             self::assertCount(1, $items);
@@ -41,7 +41,10 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
             self::assertArrayNotHasKey('id', $items[0]);
             self::assertSame([], $repository->search(new LawyerSearchCriteria(specialtyId: 1)));
             self::assertSame([], $repository->search(new LawyerSearchCriteria(page: 2)));
-            self::assertSame([], $repository->search(new LawyerSearchCriteria(latitude: 48.8, longitude: 2.3)));
+            $near = new LawyerSearchCriteria(latitude: 48.8, longitude: 2.3, radiusKm: 1, name: 'Tést ALI');
+            self::assertSame(0.0, $repository->search($near)[0]['distance_km']);
+            self::assertSame([], $repository->search(new LawyerSearchCriteria(name: 'Autre')));
+            self::assertSame([], $repository->search(new LawyerSearchCriteria(latitude: 48.8, longitude: 2.8, radiusKm: 1)));
         } finally {
             unlink($path);
         }

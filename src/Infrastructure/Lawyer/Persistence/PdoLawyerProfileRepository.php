@@ -85,14 +85,23 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
         $statement = $this->connection->prepare($sql);
         $statement->execute($parameters);
 
+        $terms = $criteria->terms();
         $results = [];
         foreach ($statement->fetchAll(PDO::FETCH_COLUMN) as $id) {
             $profile = $this->findById((int) $id);
             if ($profile === null) {
                 continue;
             }
+            foreach ($terms as $term) {
+                if (!str_contains(LawyerSearchCriteria::key($profile->firstName . ' ' . $profile->lastName), $term)) {
+                    continue 2;
+                }
+            }
+            if ($criteria->latitude !== null && ($profile->latitude === null || $profile->longitude === null)) {
+                continue;
+            }
             $distance = null;
-            if ($criteria->latitude !== null && $profile->latitude !== null) {
+            if ($criteria->latitude !== null) {
                 $distance = self::distanceKm($criteria->latitude, $criteria->longitude ?? 0.0, $profile->latitude, $profile->longitude ?? 0.0);
                 if ($criteria->radiusKm !== null && $distance > $criteria->radiusKm) {
                     continue;
@@ -106,7 +115,7 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
 
         $offset = ($criteria->page - 1) * $criteria->perPage;
         $page = array_slice($results, $offset, $criteria->perPage);
-        if ($this->directory === null || $criteria->latitude !== null || count($page) === $criteria->perPage) {
+        if ($this->directory === null || count($page) === $criteria->perPage) {
             return $page;
         }
         $specialty = null;
@@ -120,7 +129,7 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
         }
 
         return array_merge($page, $this->directory->search(
-            $criteria->city,
+            $criteria,
             $specialty,
             max(0, $offset - count($results)),
             $criteria->perPage - count($page),
@@ -204,7 +213,7 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
         ];
     }
 
-    private static function distanceKm(float $latitudeA, float $longitudeA, float $latitudeB, float $longitudeB): float
+    public static function distanceKm(float $latitudeA, float $longitudeA, float $latitudeB, float $longitudeB): float
     {
         $earthRadiusKm = 6371.0088;
         $latitudeDelta = deg2rad($latitudeB - $latitudeA);

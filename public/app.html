@@ -6,7 +6,7 @@
   <meta name="description" content="Recherchez un avocat en France par ville et par spécialité.">
   <title>Lexique Avocats — Le droit, plus accessible</title>
   <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js?v=cnb1" defer></script>
+  <script src="/assets/app.js?v=cnb2" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -25,11 +25,15 @@
       <div class="hero-copy">
         <p class="eyebrow">Votre besoin juridique mérite la bonne expertise</p>
         <h1>Le bon avocat.<br><em>Au bon moment.</em></h1>
-        <p class="hero-lead">Recherchez un avocat par ville et consultez les spécialités déclarées auprès du Conseil national des barreaux.</p>
+        <p class="hero-lead">Recherchez un avocat par nom ou par ville et consultez les spécialités déclarées auprès du Conseil national des barreaux.</p>
         <div class="trust-row"><span>164 barreaux</span><span>France entière</span><span>Source CNB</span></div>
       </div>
 
       <form class="search-card" id="search" aria-label="Rechercher un avocat">
+        <div class="field">
+          <label for="lawyerName">Nom de l’avocat</label>
+          <input id="lawyerName" name="name" type="search" maxlength="100" placeholder="Nom ou prénom" autocomplete="off">
+        </div>
         <div class="field">
           <label for="specialty">Dans quel domaine ?</label>
           <select id="specialty" name="specialty_id"><option value="">Toutes les spécialités</option></select>
@@ -38,7 +42,7 @@
           <label for="city">Où ?</label>
           <div class="input-action">
             <input id="city" name="city" autocomplete="address-level2" placeholder="Paris, Lyon, Bordeaux…">
-            <button hidden id="locateButton" type="button" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button>
+            <button id="locateButton" type="button" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button>
           </div>
         </div>
         <button class="button button-primary button-large" type="submit">Rechercher <span>→</span></button>
@@ -51,7 +55,7 @@
         <div><p class="eyebrow">Résultats</p><h2 id="resultsTitle">Annuaire des avocats</h2></div>
         <span id="resultCount" class="count-pill"></span>
       </div>
-      <p>Les fiches CNB proviennent de l’<a href="https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france">annuaire du Conseil national des barreaux</a> (Licence Ouverte 2.0). Seules les spécialités déclarées y figurent. Pour ces fiches, utilisez la recherche par ville.</p>
+      <p>Les fiches CNB proviennent de l’<a href="https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france">annuaire du Conseil national des barreaux</a> (Licence Ouverte 2.0). Seules les spécialités déclarées y figurent. La recherche à proximité utilise les adresses géocodées par l’IGN (Base Adresse Nationale). Les distances sont à vol d’oiseau.</p>
       <div id="results" class="lawyer-grid" aria-live="polite"></div>
       <div class="section-heading">
         <button type="button" class="button" id="previousPage">← Précédent</button>

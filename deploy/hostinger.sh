@@ -3,14 +3,17 @@
 set -euo pipefail
 umask 077
 sha=${SSH_ORIGINAL_COMMAND:-}
-[[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 64
 root="$HOME/lexique-avocats"
 web="$HOME/domains/edenolam.com/public_html/lexique-avocats"
 db="$root/var/database/app.sqlite"
 repo=https://github.com/edenolam/lexique-avocats.git
 cd "$root"
 exec 9>.deploy.lock
-flock -w 60 9
+flock -w 300 9
+if [[ $sha == refresh-cnb ]]; then
+    exec python3 "$root/current/bin/refresh-cnb.py" "$root/var/database"
+fi
+[[ $sha =~ ^[0-9a-f]{40}$ ]] || exit 64
 test -s "$db"
 grep -Fxq "DATABASE_DSN=sqlite:$db" .env
 mkdir -p releases backups
@@ -58,5 +61,7 @@ mv -f entry.php "$web/index.php"
 url=https://lexique-avocats.edenolam.com
 curl -fsS --max-time 15 --retry 2 "$url/health?release=$sha" | grep -q '"status":"ok"'
 curl -fsS --max-time 15 "$url/?release=$sha" -o /dev/null
+ln -s "$release" "$release/current-link"
+mv -Tf "$release/current-link" "$root/current"
 trap - ERR
 echo "Version publiée : $sha"
