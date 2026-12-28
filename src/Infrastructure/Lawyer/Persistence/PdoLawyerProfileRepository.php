@@ -15,7 +15,7 @@ use Throwable;
 
 final readonly class PdoLawyerProfileRepository implements LawyerProfileRepository
 {
-    public function __construct(private PDO $connection)
+    public function __construct(private PDO $connection, private ?CnbDirectory $directory = null)
     {
     }
 
@@ -104,7 +104,27 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
             usort($results, static fn (LawyerSearchResult $a, LawyerSearchResult $b): int => ($a->distanceKm ?? INF) <=> ($b->distanceKm ?? INF));
         }
 
-        return array_slice($results, ($criteria->page - 1) * $criteria->perPage, $criteria->perPage);
+        $offset = ($criteria->page - 1) * $criteria->perPage;
+        $page = array_slice($results, $offset, $criteria->perPage);
+        if ($this->directory === null || $criteria->latitude !== null || count($page) === $criteria->perPage) {
+            return $page;
+        }
+        $specialty = null;
+        if ($criteria->specialtyId !== null) {
+            $lookup = $this->connection->prepare('SELECT name FROM specialties WHERE id = ?');
+            $lookup->execute([$criteria->specialtyId]);
+            $specialty = $lookup->fetchColumn();
+            if (!is_string($specialty)) {
+                return $page;
+            }
+        }
+
+        return array_merge($page, $this->directory->search(
+            $criteria->city,
+            $specialty,
+            max(0, $offset - count($results)),
+            $criteria->perPage - count($page),
+        ));
     }
 
     private function findOne(string $condition, int $value): ?LawyerProfile

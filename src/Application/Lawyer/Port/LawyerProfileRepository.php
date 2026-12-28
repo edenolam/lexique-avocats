@@ -18,6 +18,6 @@ interface LawyerProfileRepository
 
     public function save(LawyerProfile $profile): LawyerProfile;
 
-    /** @return list<LawyerSearchResult> */
+    /** @return list<LawyerSearchResult|array<string, mixed>> */
     public function search(LawyerSearchCriteria $criteria): array;
 }

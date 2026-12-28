@@ -52,6 +52,7 @@ use App\Infrastructure\Identity\Persistence\PdoUserRepository;
 use App\Infrastructure\Identity\Security\NativePasswordHasher;
 use App\Infrastructure\Identity\Security\PhpSession;
 use App\Infrastructure\Identity\Security\PdoLoginRateLimiter;
+use App\Infrastructure\Lawyer\Persistence\CnbDirectory;
 use App\Infrastructure\Lawyer\Persistence\PdoLawyerProfileRepository;
 use App\Infrastructure\Lawyer\Persistence\PdoSpecialtyRepository;
 use App\Infrastructure\Service\Persistence\PdoConsultationServiceRepository;
@@ -94,7 +95,7 @@ $identity = new IdentityController(
     new PdoLoginRateLimiter($connection),
 );
 $currentUser = new GetCurrentUser($users, $session);
-$profiles = new PdoLawyerProfileRepository($connection);
+$profiles = new PdoLawyerProfileRepository($connection, new CnbDirectory(dirname(__DIR__) . '/var/database/cnb.sqlite'));
 $lawyers = new LawyerProfileController(
     new SaveLawyerProfile($currentUser, $profiles),
     new GetLawyerProfile($profiles, $currentUser),

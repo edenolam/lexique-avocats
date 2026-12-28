@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Trouvez un avocat proche de vous et prenez rendez-vous en ligne.">
+  <meta name="description" content="Recherchez un avocat en France par ville et par spécialité.">
   <title>Lexique Avocats — Le droit, plus accessible</title>
   <link rel="stylesheet" href="/assets/app.css">
-  <script src="/assets/app.js" defer></script>
+  <script src="/assets/app.js?v=cnb1" defer></script>
 </head>
 <body>
   <header class="site-header">
@@ -25,8 +25,8 @@
       <div class="hero-copy">
         <p class="eyebrow">Votre besoin juridique mérite la bonne expertise</p>
         <h1>Le bon avocat.<br><em>Au bon moment.</em></h1>
-        <p class="hero-lead">Comparez les spécialités, consultez les disponibilités et prenez rendez-vous en cabinet ou en visioconférence.</p>
-        <div class="trust-row"><span>✓ Profils vérifiés</span><span>✓ Réservation sécurisée</span><span>✓ Tarifs transparents</span></div>
+        <p class="hero-lead">Recherchez un avocat par ville et consultez les spécialités déclarées auprès du Conseil national des barreaux.</p>
+        <div class="trust-row"><span>164 barreaux</span><span>France entière</span><span>Source CNB</span></div>
       </div>
 
       <form class="search-card" id="search" aria-label="Rechercher un avocat">
@@ -38,7 +38,7 @@
           <label for="city">Où ?</label>
           <div class="input-action">
             <input id="city" name="city" autocomplete="address-level2" placeholder="Paris, Lyon, Bordeaux…">
-            <button id="locateButton" type="button" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button>
+            <button hidden id="locateButton" type="button" title="Utiliser ma position" aria-label="Utiliser ma position">⌖</button>
           </div>
         </div>
         <button class="button button-primary button-large" type="submit">Rechercher <span>→</span></button>
@@ -48,18 +48,24 @@
 
     <section class="results-section" id="resultsSection" hidden>
       <div class="section-heading">
-        <div><p class="eyebrow">Résultats</p><h2 id="resultsTitle">Avocats disponibles</h2></div>
+        <div><p class="eyebrow">Résultats</p><h2 id="resultsTitle">Annuaire des avocats</h2></div>
         <span id="resultCount" class="count-pill"></span>
       </div>
+      <p>Les fiches CNB proviennent de l’<a href="https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france">annuaire du Conseil national des barreaux</a> (Licence Ouverte 2.0). Seules les spécialités déclarées y figurent. Pour ces fiches, utilisez la recherche par ville.</p>
       <div id="results" class="lawyer-grid" aria-live="polite"></div>
+      <div class="section-heading">
+        <button type="button" class="button" id="previousPage">← Précédent</button>
+        <span id="currentPage"></span>
+        <button type="button" class="button" id="nextPage">Suivant →</button>
+      </div>
     </section>
 
     <section class="how" id="how">
-      <div class="section-heading"><div><p class="eyebrow">Simple et rassurant</p><h2>Votre rendez-vous en trois étapes</h2></div></div>
+      <div class="section-heading"><div><p class="eyebrow">Simple et rassurant</p><h2>Comment consulter l’annuaire</h2></div></div>
       <div class="steps">
         <article><span>01</span><h3>Décrivez votre besoin</h3><p>Choisissez le domaine de droit et votre zone géographique.</p></article>
-        <article><span>02</span><h3>Comparez sereinement</h3><p>Expertise, tarifs, modes de consultation et disponibilités.</p></article>
-        <article><span>03</span><h3>Réservez en ligne</h3><p>Sélectionnez un créneau et recevez immédiatement votre confirmation.</p></article>
+        <article><span>02</span><h3>Consultez les fiches</h3><p>Vérifiez la ville, le barreau et les spécialités indiquées.</p></article>
+        <article><span>03</span><h3>Vérifiez les coordonnées</h3><p>Consultez l’<a href="https://www.cnb.avocat.fr/fr/annuaire-des-avocats-de-france">annuaire du CNB</a> avant de prendre contact.</p></article>
       </div>
     </section>
   </main>

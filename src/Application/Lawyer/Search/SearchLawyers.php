@@ -12,7 +12,7 @@ final readonly class SearchLawyers
     {
     }
 
-    /** @return list<LawyerSearchResult> */
+    /** @return list<LawyerSearchResult|array<string, mixed>> */
     public function execute(LawyerSearchCriteria $criteria): array
     {
         return $this->profiles->search($criteria);
