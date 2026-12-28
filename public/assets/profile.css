@@ -23,3 +23,11 @@ dd { margin: 4px 0 0; font-weight: 600; }
   .site-header .button { padding: 9px; font-size: 13px; }
   .brand { font-size: 17px; }
 }
+.contact-panel { margin-top: 24px; }
+.contact-panel [hidden] { display: none; }
+.contact-panel a, .contact-panel summary { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.contact-panel details { border-top: 1px solid var(--line); padding-top: 18px; margin-top: 24px; }
+.contact-panel summary { cursor: pointer; font-weight: 600; }
+.contact-panel label, .contact-panel input { display: block; width: 100%; }
+.contact-panel input { background: white; border: 1px solid #87978f; border-radius: 8px; padding: 10px; margin: 4px 0 12px; }
+.contact-panel .button { margin: 8px 0; white-space: normal; }

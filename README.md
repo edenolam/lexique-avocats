@@ -303,3 +303,16 @@ Pour une base CNB antérieure à cette évolution, exécuter `python3 bin/build-
 Depuis `/avocats/france`, les liens HTML mènent aux villes, spécialités et barreaux, puis aux fiches publiques. Les combinaisons comme `/avocats/paris/droit-du-travail` existent uniquement pour les spécialités renseignées. Les listes sont paginées par 50 avec `?page=2` et les URL canoniques figurent dans `/sitemap-pages.xml`.
 
 Après `composer install`, la construction CNB appelle automatiquement PHP CLI pour préparer les tables de navigation. Pour mettre à niveau un ancien export, lancer `php bin/index-directory.php chemin/vers/copie.sqlite` sur une copie privée et inscriptible du fichier CNB. Contrôler son intégrité et la couverture des fiches avant de remplacer le fichier en lecture seule sous verrou de déploiement. Les profils locaux publiés sont ajoutés lors de la consultation.
+
+### Coordonnées et revendications CNB
+
+Exécuter `php bin/migrate.php` pour installer la migration 011. Pour le premier import, exécuter `python3 -B bin/contacts.py var/database` avec un annuaire CNB géocodé déjà présent. La tâche quotidienne `refresh-cnb.py` relance ensuite cet import même si l’export CNB est inchangé.
+
+La requête Overpass télécharge les cabinets français identifiés par `office=lawyer` avec nom et coordonnées, sans transmettre les fiches CNB. Les données proviennent des [contributeurs OpenStreetMap sous ODbL](https://www.openstreetmap.org/copyright/fr). La recette de transformation est disponible dans `bin/contacts.py`. Seuls les noms complets normalisés identiques avec adresse et code postal identiques ou distance de 50 m au plus sont retenus, avec correspondance unique dans les deux sens. Le rapprochement peut comporter des erreurs. Le site affiche la source et sa date, sans déduire d’adresse e-mail. L’index privé `contacts.sqlite` est remplacé atomiquement. En cas d’échec du téléchargement, le dernier index reste disponible pour la même version CNB et la même adresse pendant 30 jours maximum.
+
+1. Sur une fiche CNB, l’avocat ouvre « Revendiquer ou gérer ma fiche », se connecte ou crée un compte avocat, puis confirme sa demande. Un code privé apparaît dans son espace sur cette fiche.
+2. Sur l’accueil, l’administrateur ouvre « Mon espace » puis « Ouvrir l’administration ». Il vérifie la fiche, le barreau et l’identité de l’avocat via un canal professionnel indépendant, par exemple un rappel au numéro confirmé auprès de l’ordre. Ne pas se fier aux coordonnées importées ni à l’adresse d’inscription seule. Confirmer avec l’avocat l’adresse du compte et lui faire lire son code pendant ce contrôle. Refuser en cas de doute.
+3. « Valider » requiert ce code à usage unique. L’avocat peut alors publier ou effacer ses trois coordonnées sur sa fiche. Ces choix priment sur les imports. La révocation retire ses droits et ses données saisies. Les données automatiques peuvent alors réapparaître.
+4. Traiter les signalements dans la même interface. « Masquer » bloque toutes les coordonnées, y compris lors des imports ultérieurs, jusqu’au rétablissement manuel. Les demandes sont consultées dans l’interface, sans notification par e-mail.
+
+La revendication ne crée pas de deuxième fiche et n’active pas de créneau de rendez-vous.

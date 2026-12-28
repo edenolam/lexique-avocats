@@ -20,6 +20,20 @@ update = module("refresh-cnb")
 
 
 class DirectoryTest(unittest.TestCase):
+    def test_contacts_require_unique_name_and_location(self):
+        contacts = module("contacts")
+        db = sqlite3.connect(":memory:")
+        db.execute("CREATE TABLE directory(public_id,first_name,last_name,street,postal_code,latitude,longitude,snapshot)")
+        db.execute("INSERT INTO directory VALUES('1','Zoé','Test','1 rue A','75001',48,2,'2026-12-15')")
+        item = {"type": "node", "id": 42, "tags": {"office": "lawyer", "name": "Me Zoe Test",
+                "contact:email": "test@example.org"}, "lat": 48, "lon": 2}
+        self.assertEqual(len(list(contacts.matches(db, [item]))), 1)
+        self.assertFalse(list(contacts.matches(db, [dict(item, lat=49)])))
+        self.assertFalse(list(contacts.matches(db, [item, dict(item, id=43)])))
+        db.execute("INSERT INTO directory VALUES('2','Zoé','Test','1 rue A','75001',48,2,'2026-12-15')")
+        self.assertFalse(list(contacts.matches(db, [item])))
+        db.close()
+
     def test_public_details(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "export.csv"

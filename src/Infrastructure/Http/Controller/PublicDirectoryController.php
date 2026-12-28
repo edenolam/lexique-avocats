@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Http\Controller;
 
 use App\Infrastructure\Lawyer\Persistence\DirectoryCatalog;
+use App\Infrastructure\Lawyer\Persistence\ProfessionalContacts;
 use App\Presentation\Http\DirectoryLinks;
 use App\Presentation\Http\DirectoryPage;
 use App\Presentation\Http\LawyerPage;
@@ -59,6 +60,10 @@ final class PublicDirectoryController
         $path = LawyerUrl::path($row['first_name'], $row['last_name'], $row['city'], $key);
         if ($request->path !== $path) {
             return new Response('', 301, ['Location' => $path]);
+        }
+        if ($key[0] === 'c') {
+            $contacts = new ProfessionalContacts($this->app, dirname($this->directory) . '/contacts.sqlite');
+            $row['contacts'] = $contacts->get($row);
         }
         return Response::html(LawyerPage::render($row, LawyerUrl::ORIGIN . $path));
     }
