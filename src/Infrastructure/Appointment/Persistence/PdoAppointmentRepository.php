@@ -68,13 +68,11 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
             $saved = $this->insert($appointment);
             $this->emitAppointmentEvent($saved, 'appointment_confirmed');
             $this->scheduleReminder($saved);
-            $this->connection->commit();
+            $this->commitWriteTransaction();
 
             return $saved;
         } catch (Throwable $exception) {
-            if ($this->connection->inTransaction()) {
-                $this->connection->rollBack();
-            }
+            $this->rollbackWriteTransaction();
             if ($exception instanceof PDOException) {
                 throw new SlotUnavailable();
             }
@@ -91,13 +89,11 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
                 $this->cancelReminder($appointment->id ?? 0);
                 $this->emitAppointmentEvent($appointment, 'appointment_cancelled');
             }
-            $this->connection->commit();
+            $this->commitWriteTransaction();
 
             return $appointment;
         } catch (Throwable $exception) {
-            if ($this->connection->inTransaction()) {
-                $this->connection->rollBack();
-            }
+            $this->rollbackWriteTransaction();
             throw $exception;
         }
     }
@@ -127,13 +123,11 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
             $saved = $this->insert($replacement);
             $this->emitAppointmentEvent($saved, 'appointment_rescheduled', $cancelledAppointment->id);
             $this->scheduleReminder($saved);
-            $this->connection->commit();
+            $this->commitWriteTransaction();
 
             return $saved;
         } catch (Throwable $exception) {
-            if ($this->connection->inTransaction()) {
-                $this->connection->rollBack();
-            }
+            $this->rollbackWriteTransaction();
             if ($exception instanceof PDOException) {
                 throw new SlotUnavailable();
             }
@@ -180,6 +174,27 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
             return;
         }
         $this->connection->beginTransaction();
+    }
+
+    // PHP 8.3 PDO does not track SQLite transactions opened with BEGIN IMMEDIATE.
+    private function commitWriteTransaction(): void
+    {
+        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $this->connection->exec('COMMIT');
+            return;
+        }
+        $this->connection->commit();
+    }
+
+    private function rollbackWriteTransaction(): void
+    {
+        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
+            $this->connection->exec('ROLLBACK');
+            return;
+        }
+        if ($this->connection->inTransaction()) {
+            $this->connection->rollBack();
+        }
     }
 
     private function emitAppointmentEvent(Appointment $appointment, string $eventType, ?int $previousAppointmentId = null): void
