@@ -65,6 +65,7 @@ use App\Infrastructure\Payment\Gateway\LocalPaymentGateway;
 use App\Infrastructure\Payment\Persistence\PdoPaymentRepository;
 use App\Infrastructure\Admin\Persistence\PdoAdminReadRepository;
 use App\Infrastructure\Logging\JsonStderrLogger;
+use App\Infrastructure\Http\Controller\PublicDirectoryController;
 use App\Presentation\Http\Request;
 use App\Presentation\Http\Response;
 use App\Presentation\Http\Router;
@@ -95,7 +96,9 @@ $identity = new IdentityController(
     new PdoLoginRateLimiter($connection),
 );
 $currentUser = new GetCurrentUser($users, $session);
-$profiles = new PdoLawyerProfileRepository($connection, new CnbDirectory(dirname(__DIR__) . '/var/database/cnb.sqlite'));
+$cnbFile = dirname(__DIR__) . '/var/database/cnb.sqlite';
+$profiles = new PdoLawyerProfileRepository($connection, new CnbDirectory($cnbFile));
+$publicDirectory = new PublicDirectoryController($connection, $cnbFile);
 $lawyers = new LawyerProfileController(
     new SaveLawyerProfile($currentUser, $profiles),
     new GetLawyerProfile($profiles, $currentUser),
@@ -156,6 +159,10 @@ $webApplication = static fn (Request $request) => Response::html(
 );
 $router->get('/', $webApplication);
 $router->get('/app', $webApplication);
+$router->get('/avocats/{slug}', [$publicDirectory, 'show']);
+$router->get('/robots.txt', [$publicDirectory, 'robots']);
+$router->get('/sitemap.xml', [$publicDirectory, 'index']);
+$router->get('/sitemap-pages.xml', [$publicDirectory, 'pages']);
 $router->get('/api', static fn (Request $request) => Response::json([
     'application' => 'lexique-avocats',
     'status' => 'ok',

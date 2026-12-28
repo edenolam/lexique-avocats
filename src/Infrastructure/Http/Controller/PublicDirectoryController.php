@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Http\Controller;
+
+use App\Presentation\Http\LawyerPage;
+use App\Presentation\Http\LawyerUrl;
+use App\Presentation\Http\Request;
+use App\Presentation\Http\Response;
+use PDO;
+
+final readonly class PublicDirectoryController
+{
+    private const SIZE = 5000;
+
+    public function __construct(private PDO $app, private string $directory)
+    {
+    }
+
+    private function cnb(): ?PDO
+    {
+        if (!is_file($this->directory)) {
+            return null;
+        }
+        $db = new PDO('sqlite:' . $this->directory);
+        $db->exec('PRAGMA query_only = ON');
+        return $db;
+    }
+
+    public function show(Request $request): Response
+    {
+        $slug = $request->routeParameters['slug'];
+        if (preg_match('/^sitemap-(cnb|local)-([1-9][0-9]{0,5})\.xml$/D', $slug, $parts)) {
+            return $this->sitemap($parts[1], (int) $parts[2]);
+        }
+        if (!preg_match('/^[a-z0-9-]+-(c[0-9a-f]{16}|p[1-9][0-9]{0,17})$/D', $slug, $parts)) {
+            return self::missing();
+        }
+        $key = $parts[1];
+        $id = substr($key, 1);
+        if ($key[0] === 'c') {
+            $stmt = $this->cnb()?->prepare('SELECT * FROM directory WHERE public_id = ?');
+        } else {
+            $stmt = $this->app->prepare("SELECT first_name, last_name, bar_name, city, postal_code,
+                address_line AS street, biography, latitude, longitude, accepts_video, accepts_in_person,
+                (SELECT group_concat(s.name, '|') FROM specialties s JOIN lawyer_specialties ls
+                ON s.id = ls.specialty_id WHERE ls.lawyer_id = lawyers.id) AS specialties
+                FROM lawyers WHERE id = ? AND status = 'published'");
+        }
+        $stmt?->execute([$id]);
+        $row = $stmt?->fetch(PDO::FETCH_ASSOC);
+        if (!$row) {
+            return self::missing();
+        }
+        $path = LawyerUrl::path($row['first_name'], $row['last_name'], $row['city'], $key);
+        if ($request->path !== $path) {
+            return new Response('', 301, ['Location' => $path]);
+        }
+        return Response::html(LawyerPage::render($row, LawyerUrl::ORIGIN . $path));
+    }
+
+    private static function missing(): Response
+    {
+        return Response::html('<!doctype html><html lang="fr"><meta charset="utf-8"><title>Fiche introuvable</title>'
+            . '<meta name="robots" content="noindex"><h1>Fiche introuvable</h1><a href="/">Consulter l’annuaire</a></html>', 404);
+    }
+
+    public function robots(Request $request): Response
+    {
+        return new Response("User-agent: *\nAllow: /\nSitemap: " . LawyerUrl::ORIGIN . "/sitemap.xml\n", 200, [
+            'Content-Type' => 'text/plain; charset=utf-8',
+        ]);
+    }
+
+    public function index(Request $request): Response
+    {
+        $counts = [
+            'cnb' => (int) $this->cnb()?->query('SELECT COUNT(*) FROM directory')->fetchColumn(),
+            'local' => (int) $this->app->query("SELECT COUNT(*) FROM lawyers WHERE status = 'published'")->fetchColumn(),
+        ];
+        $body = '<sitemap><loc>' . LawyerUrl::ORIGIN . '/sitemap-pages.xml</loc></sitemap>';
+        foreach ($counts as $source => $count) {
+            for ($n = 1; $n <= ceil($count / self::SIZE); ++$n) {
+                $body .= '<sitemap><loc>' . LawyerUrl::ORIGIN . "/avocats/sitemap-$source-$n.xml</loc></sitemap>";
+            }
+        }
+        return self::xml('sitemapindex', $body);
+    }
+
+    public function pages(Request $request): Response
+    {
+        return self::xml('urlset', '<url><loc>' . LawyerUrl::ORIGIN . '/</loc></url>');
+    }
+
+    private function sitemap(string $source, int $page): Response
+    {
+        $cnb = $source === 'cnb';
+        $db = $cnb ? $this->cnb() : $this->app;
+        $query = $cnb
+            ? "SELECT first_name,last_name,city,'c'||public_id AS token FROM directory ORDER BY public_id"
+            : "SELECT first_name,last_name,city,'p'||id AS token FROM lawyers WHERE status='published' ORDER BY id";
+        $rows = $db?->query($query . ' LIMIT ' . self::SIZE . ' OFFSET ' . (($page - 1) * self::SIZE));
+        $body = '';
+        while ($row = $rows?->fetch(PDO::FETCH_ASSOC)) {
+            $path = LawyerUrl::path($row['first_name'], $row['last_name'], $row['city'], $row['token']);
+            $body .= '<url><loc>' . LawyerUrl::ORIGIN . $path . '</loc></url>';
+        }
+        return $body === '' ? self::missing() : self::xml('urlset', $body);
+    }
+
+    private static function xml(string $root, string $body): Response
+    {
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'
+            . "<$root xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">$body</$root>";
+        return new Response($xml, 200, ['Content-Type' => 'application/xml; charset=utf-8']);
+    }
+}

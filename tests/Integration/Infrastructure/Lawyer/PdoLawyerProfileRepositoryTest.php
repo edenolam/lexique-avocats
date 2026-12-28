@@ -9,6 +9,8 @@ use App\Infrastructure\Database\ConnectionFactory;
 use App\Infrastructure\Lawyer\Persistence\PdoLawyerProfileRepository;
 use App\Application\Lawyer\Search\LawyerSearchCriteria;
 use App\Infrastructure\Lawyer\Persistence\CnbDirectory;
+use App\Infrastructure\Http\Controller\PublicDirectoryController;
+use App\Presentation\Http\Request;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -74,6 +76,29 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
         } finally {
             unlink($path);
         }
+    }
+
+    public function testPublicProfileIsCanonicalAndExcludesDrafts(): void
+    {
+        $repository = new PdoLawyerProfileRepository($this->connection);
+        $profile = LawyerProfile::create(1, 'Élise', "D’Arc", 'Paris', 'BAR123', '<script>alert(1)</script>', '1 rue de Paris', '75001', 'Paris', 48.86, 2.35, true, true, [1]);
+        $saved = $repository->save($profile);
+        $controller = new PublicDirectoryController($this->connection, '');
+        $slug = 'elise-d-arc-paris-p' . $saved->id;
+        $request = new Request('GET', '/avocats/' . $slug, routeParameters: ['slug' => $slug]);
+        self::assertSame(404, $controller->show($request)->status);
+        self::assertStringNotContainsString('sitemap-local', $controller->index($request)->body);
+        $repository->save($saved->submit()->approve());
+        $response = $controller->show($request);
+        self::assertSame(200, $response->status);
+        self::assertStringContainsString('rel="canonical"', $response->body);
+        self::assertStringContainsString('application/ld+json', $response->body);
+        self::assertStringNotContainsString('<script>alert', $response->body);
+        $old = new Request('GET', '/avocats/ancien-p1', routeParameters: ['slug' => 'ancien-p1']);
+        self::assertSame(301, $controller->show($old)->status);
+        self::assertSame($request->path, $controller->show($old)->headers['Location']);
+        $sitemap = $request->withRouteParameters(['slug' => 'sitemap-local-1.xml']);
+        self::assertStringContainsString($request->path, $controller->show($sitemap)->body);
     }
 
     public function testItPersistsAndUpdatesAProfileWithItsSpecialties(): void

@@ -54,7 +54,7 @@ def refresh(directory):
             raise ValueError("Export CNB non conforme")
         source.write_bytes(content)
         subprocess.check_call([sys.executable, str(Path(__file__).with_name("build-directory.py")),
-                               str(source), date, str(candidate)])
+                               str(source), date, str(candidate), str(live)])
         db = sqlite3.connect(str(candidate))
         n, bars, geo = db.execute("SELECT count(*), count(DISTINCT bar_name), count(latitude) FROM directory").fetchone()
         if (not 0.95 * count <= n <= 1.15 * count or bars < 160 or geo < n * 0.80

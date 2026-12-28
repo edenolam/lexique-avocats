@@ -36,6 +36,25 @@ class DirectoryTest(unittest.TestCase):
                              ("1 rue Exemple", "2020-02-29", "Français, Anglais", None))
             db.close()
 
+    def test_ids_survive_reordering_and_unambiguous_moves(self):
+        def snapshot(path, rows, prior=None):
+            db = sqlite3.connect(path)
+            db.execute("CREATE TABLE directory(bar_name,last_name,first_name,oath_date,street,postal_code)")
+            db.executemany("INSERT INTO directory VALUES('PARIS',?,'Alice',null,?,'75001')", rows)
+            builder.index_profiles(db, prior)
+            db.commit()
+            ids = dict(db.execute("SELECT street, public_id FROM directory"))
+            db.close()
+            return ids
+
+        with tempfile.TemporaryDirectory() as tmp:
+            previous = Path(tmp) / "old.sqlite"
+            old = snapshot(previous, [('A', '1'), ('A', '2'), ('B', '3')])
+            previous.chmod(0o400)
+            new = snapshot(Path(tmp) / "new.sqlite", [('B', '4'), ('A', '2'), ('A', '1')], previous)
+            self.assertNotEqual(old['1'], old['2'])
+            self.assertEqual(new, {'1': old['1'], '2': old['2'], '4': old['3']})
+
     def test_geocode(self):
         rows = (b"id,result_type,result_postcode,result_score,latitude,longitude\n"
                 b"0,housenumber,75001,0.9,48,2\n1,street,75001,0.9,48,2\n"
@@ -66,11 +85,11 @@ class DirectoryTest(unittest.TestCase):
                 }]})
             with patch.object(update, "download", side_effect=[meta, data, meta, data, meta]), \
                     patch.object(update.subprocess, "check_call") as build:
-                build.side_effect = lambda cmd: fixture(cmd[-1], cmd[-2], None)
+                build.side_effect = lambda cmd: fixture(cmd[-2], cmd[-3], None)
                 with self.assertRaises(ValueError):
                     update.refresh(directory)
                 self.assertEqual(original, live.read_bytes())
-                build.side_effect = lambda cmd: fixture(cmd[-1], cmd[-2], 48)
+                build.side_effect = lambda cmd: fixture(cmd[-2], cmd[-3], 48)
                 update.refresh(directory)
                 self.assertEqual(original, (directory / "cnb.previous.sqlite").read_bytes())
                 self.assertNotEqual(original, live.read_bytes())
