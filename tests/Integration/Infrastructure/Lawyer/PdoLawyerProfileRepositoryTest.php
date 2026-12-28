@@ -50,6 +50,32 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
         }
     }
 
+    public function testMapIgnoresPaginationAndGroupsMatchingOffices(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'map');
+        self::assertIsString($path);
+        try {
+            $db = new PDO('sqlite:' . $path);
+            $db->exec('CREATE TABLE directory(bar_name,last_name,first_name,postal_code,city,city_key,specialties,snapshot,name_key,latitude REAL,longitude REAL)');
+            for ($i = 0; $i < 52; $i++) {
+                $db->exec("INSERT INTO directory VALUES ('PARIS','TEST','Alice','75001','PARIS','PARIS','Droit pénal','2026-12-15','ALICE TEST',48.8,2.3)");
+            }
+            $db->exec("UPDATE directory SET latitude = NULL, longitude = NULL WHERE rowid = 1");
+            $db->exec("INSERT INTO directory VALUES ('LYON','TEST','Marc','69001','LYON','LYON','','2026-12-15','MARC TEST',45.7,4.8)");
+            $repository = new PdoLawyerProfileRepository($this->connection, new CnbDirectory($path));
+            $criteria = new LawyerSearchCriteria(page: 3, perPage: 1, name: 'Alice', city: 'Paris', specialtyId: 2);
+            self::assertSame(['total' => 52, 'points' => [[48.8, 2.3, 51]]], $repository->map($criteria));
+            self::assertSame(53, $repository->map(new LawyerSearchCriteria())['total']);
+            $near = new LawyerSearchCriteria(latitude: 48.8, longitude: 2.3, radiusKm: 1);
+            self::assertSame(['total' => 51, 'points' => [[48.8, 2.3, 51]]], $repository->map($near));
+            $office = new LawyerSearchCriteria(page: 2, perPage: 50, officeLat: 48.8, officeLon: 2.3);
+            self::assertCount(1, $repository->search($office));
+            self::assertSame([], $repository->map(new LawyerSearchCriteria(name: 'Inconnu'))['points']);
+        } finally {
+            unlink($path);
+        }
+    }
+
     public function testItPersistsAndUpdatesAProfileWithItsSpecialties(): void
     {
         $repository = new PdoLawyerProfileRepository($this->connection);
@@ -75,7 +101,9 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
 
         self::assertSame([], $repository->search(new LawyerSearchCriteria(city: 'Paris')));
 
+        self::assertSame(0, $repository->map(new LawyerSearchCriteria())['total']);
         $published = $repository->save(($repository->findByUserId(1) ?? throw new \RuntimeException())->submit()->approve());
+        self::assertSame([[48.8566, 2.3522, 1]], $repository->map(new LawyerSearchCriteria())['points']);
         $results = $repository->search(new LawyerSearchCriteria(specialtyId: 1, latitude: 48.85, longitude: 2.35, radiusKm: 10));
 
         self::assertCount(1, $results);

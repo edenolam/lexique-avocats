@@ -20,4 +20,7 @@ interface LawyerProfileRepository
 
     /** @return list<LawyerSearchResult|array<string, mixed>> */
     public function search(LawyerSearchCriteria $criteria): array;
+
+    /** @return array{total: int, points: list<array{float, float, int}>} */
+    public function map(LawyerSearchCriteria $criteria): array;
 }

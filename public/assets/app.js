@@ -65,7 +65,7 @@ async function search(target, scroll = true) {
   const specialty = $('#specialty').value;
   const city = $('#city').value.trim();
   if (specialty) params.set('specialty_id', specialty);
-  params.set('page', target);
+
   if (city && !state.coordinates) params.set('city', city);
   if (state.coordinates) {
     params.set('latitude', state.coordinates.latitude);
@@ -75,7 +75,8 @@ async function search(target, scroll = true) {
   const section = $('#resultsSection');
   const container = $('#results');
   section.hidden = false;
-  directory.reset();
+  directory.search(params);
+  params.set('page', target);
   container.innerHTML = '<div class="empty-state">Recherche en cours…</div>';
   if (scroll) section.scrollIntoView({ behavior: 'smooth' });
   try {
@@ -83,14 +84,13 @@ async function search(target, scroll = true) {
     if (request !== requestNumber) return;
     page = target;
     $('#previousPage').disabled = page <= 1;
-    $('#nextPage').disabled = lawyers.length < 20;
+    $('#nextPage').disabled = !directory.hasNext(page, lawyers.length);
     $('#currentPage').textContent = 'Page ' + page;
     renderLawyers(lawyers);
   } catch (error) { if (request !== requestNumber) return; container.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; }
 }
 
 function renderLawyers(lawyers) {
-  $('#resultCount').textContent = `${lawyers.length} résultat${lawyers.length > 1 ? 's' : ''}`;
   directory.show(lawyers);
   if (!lawyers.length) {
     $('#results').innerHTML = '<div class="empty-state"><strong>Aucun avocat trouvé.</strong><br>Élargissez votre zone ou choisissez une autre spécialité.</div>';

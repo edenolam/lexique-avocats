@@ -71,6 +71,65 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
 
     public function search(LawyerSearchCriteria $criteria): array
     {
+        $results = $this->published($criteria);
+        $offset = ($criteria->page - 1) * $criteria->perPage;
+        $page = array_slice($results, $offset, $criteria->perPage);
+        if ($this->directory === null || count($page) === $criteria->perPage) {
+            return $page;
+        }
+        $specialty = $this->specialty($criteria);
+        if ($specialty === false) {
+            return $page;
+        }
+        return array_merge($page, $this->directory->search(
+            $criteria,
+            $specialty,
+            max(0, $offset - count($results)),
+            $criteria->perPage - count($page),
+        ));
+    }
+
+    /** @return array{total: int, points: list<array{float, float, int}>} */
+    public function map(LawyerSearchCriteria $criteria): array
+    {
+        $positions = [];
+        $total = 0;
+        $specialty = $this->specialty($criteria);
+        if ($this->directory !== null && $specialty !== false) {
+            foreach ($this->directory->positions($criteria, $specialty) as [$lat, $lon, $count]) {
+                $total += $count;
+                if ($lat !== null && $lon !== null) {
+                    $positions["$lat,$lon"] = [$lat, $lon, $count];
+                }
+            }
+        }
+        foreach ($this->published($criteria) as $result) {
+            ++$total;
+            $lat = $result->profile->latitude;
+            $lon = $result->profile->longitude;
+            if ($lat !== null && $lon !== null) {
+                $positions["$lat,$lon"] ??= [$lat, $lon, 0];
+                ++$positions["$lat,$lon"][2];
+            }
+        }
+
+        return ['total' => $total, 'points' => array_values($positions)];
+    }
+
+    private function specialty(LawyerSearchCriteria $criteria): string|false|null
+    {
+        if ($criteria->specialtyId === null) {
+            return null;
+        }
+        $lookup = $this->connection->prepare('SELECT name FROM specialties WHERE id = ?');
+        $lookup->execute([$criteria->specialtyId]);
+        $name = $lookup->fetchColumn();
+        return is_string($name) ? $name : false;
+    }
+
+    /** @return list<LawyerSearchResult> */
+    private function published(LawyerSearchCriteria $criteria): array
+    {
         $sql = "SELECT l.id FROM lawyers l WHERE l.status = 'published'";
         $parameters = [];
         if ($criteria->city !== null && trim($criteria->city) !== '') {
@@ -100,6 +159,12 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
             if ($criteria->latitude !== null && ($profile->latitude === null || $profile->longitude === null)) {
                 continue;
             }
+            if (
+                $criteria->officeLat !== null
+                && ($criteria->officeLat !== $profile->latitude || $criteria->officeLon !== $profile->longitude)
+            ) {
+                continue;
+            }
             $distance = null;
             if ($criteria->latitude !== null) {
                 $distance = self::distanceKm($criteria->latitude, $criteria->longitude ?? 0.0, $profile->latitude, $profile->longitude ?? 0.0);
@@ -113,27 +178,7 @@ final readonly class PdoLawyerProfileRepository implements LawyerProfileReposito
             usort($results, static fn (LawyerSearchResult $a, LawyerSearchResult $b): int => ($a->distanceKm ?? INF) <=> ($b->distanceKm ?? INF));
         }
 
-        $offset = ($criteria->page - 1) * $criteria->perPage;
-        $page = array_slice($results, $offset, $criteria->perPage);
-        if ($this->directory === null || count($page) === $criteria->perPage) {
-            return $page;
-        }
-        $specialty = null;
-        if ($criteria->specialtyId !== null) {
-            $lookup = $this->connection->prepare('SELECT name FROM specialties WHERE id = ?');
-            $lookup->execute([$criteria->specialtyId]);
-            $specialty = $lookup->fetchColumn();
-            if (!is_string($specialty)) {
-                return $page;
-            }
-        }
-
-        return array_merge($page, $this->directory->search(
-            $criteria,
-            $specialty,
-            max(0, $offset - count($results)),
-            $criteria->perPage - count($page),
-        ));
+        return $results;
     }
 
     private function findOne(string $condition, int $value): ?LawyerProfile

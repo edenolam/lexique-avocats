@@ -17,7 +17,15 @@ final readonly class LawyerSearchCriteria
         public int $page = 1,
         public int $perPage = 20,
         public ?string $name = null,
+        public ?float $officeLat = null,
+        public ?float $officeLon = null,
     ) {
+        if (
+            ($officeLat === null) !== ($officeLon === null)
+            || abs($officeLat ?? 0) > 90 || abs($officeLon ?? 0) > 180
+        ) {
+            throw new InvalidArgumentException('Les coordonnées du cabinet sont invalides.');
+        }
         if (mb_strlen($name ?? '') > 100 || ($name !== null && trim($name) !== '' && !self::key($name))) {
             throw new InvalidArgumentException('Le nom recherché est invalide.');
         }
