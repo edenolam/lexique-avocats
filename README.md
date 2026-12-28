@@ -284,6 +284,8 @@ La recherche `GET /lawyers?name=dupont&city=Paris` combine les termes du nom et 
 
 ## Carte des résultats
 
-La carte Leaflet 1.9.4 regroupe les cabinets proches de la page courante. Un clic sur un repère ouvre la fiche et donne accès aux autres avocats du groupe. Les fiches sans coordonnées restent consultables depuis la liste. Les champs professionnels supplémentaires sont renseignés lors de la construction de la base CNB.
+La carte couvre tous les résultats géolocalisés, indépendamment de la page de la liste. Une recherche sur `GET /lawyers?view=map` applique les mêmes filtres et renvoie `total` (y compris les fiches sans coordonnées) et `points` (triplets latitude, longitude, effectif). Les paramètres de pagination sont ignorés pour cette vue.
+
+Le navigateur regroupe les positions proches à chaque zoom ou déplacement. Un clic sur un groupe rapproche la carte. Pour les cabinets partageant une position, les fiches sont chargées à la demande via `office_lat` et `office_lon` avec les mêmes filtres, par lots de 50. Une fiche sans coordonnées reste accessible dans la liste.
 
 Leaflet est servi localement avec sa licence dans `public/assets/leaflet/`. Le navigateur demande les tuiles de la zone affichée à [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/). Les noms et les filtres de recherche ne sont pas transmis dans les requêtes de tuiles.

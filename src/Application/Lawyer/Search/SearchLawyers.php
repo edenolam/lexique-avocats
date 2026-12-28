@@ -17,4 +17,10 @@ final readonly class SearchLawyers
     {
         return $this->profiles->search($criteria);
     }
+
+    /** @return array{total: int, points: list<array{float, float, int}>} */
+    public function map(LawyerSearchCriteria $criteria): array
+    {
+        return $this->profiles->map($criteria);
+    }
 }

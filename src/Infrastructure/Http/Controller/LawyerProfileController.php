@@ -71,6 +71,8 @@ final readonly class LawyerProfileController
     public function search(Request $request): Response
     {
         $criteria = new LawyerSearchCriteria(
+            officeLat: $this->queryFloat($request, 'office_lat'),
+            officeLon: $this->queryFloat($request, 'office_lon'),
             name: $this->queryString($request, 'name'),
             city: $this->queryString($request, 'city'),
             specialtyId: $this->queryInt($request, 'specialty_id'),
@@ -80,6 +82,9 @@ final readonly class LawyerProfileController
             page: $this->queryInt($request, 'page') ?? 1,
             perPage: $this->queryInt($request, 'per_page') ?? 20,
         );
+        if ($this->queryString($request, 'view') === 'map') {
+            return Response::json($this->searchLawyers->map($criteria));
+        }
         $results = array_map(fn ($result): array => is_array($result) ? $result : [
             ...$this->serialize($result->profile),
             'distance_km' => $result->distanceKm,

@@ -54,3 +54,5 @@
   #profileDialog { padding: 24px; }
   .directory-list .section-heading .button { font-size: 13px; padding: 9px; }
 }
+#map .office-pin.grouped { border-radius: 22px; font-size: 13px; white-space: nowrap; }
+#map .office-pin.cluster { background: var(--green-dark); box-shadow: 0 0 0 5px #1f594530, 0 2px 8px #102e3355; }
