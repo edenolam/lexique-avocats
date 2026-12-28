@@ -271,3 +271,9 @@ L’environnement GitHub `production` est limité à la branche `main`. Il conti
 Le serveur récupère le commit public de `main` et crée une version privée dans `~/lexique-avocats/releases/`. Chaque version réutilise le fichier `.env` et le répertoire `var/` de `~/lexique-avocats/`. Le fichier `.htaccess` de production reste géré sur le serveur. Seuls le point d’entrée PHP et le répertoire `public/assets` sont publiés dans le dossier web.
 
 Avant les migrations, le script sauvegarde SQLite, le point d’entrée et les ressources dans `~/lexique-avocats/backups/`. En cas d’échec des contrôles HTTP, il rétablit le code et les ressources précédents. La base active reste en place pour préserver les écritures. Prévoir des migrations rétrocompatibles et examiner tout échec de migration avant de relancer. Les sauvegardes et versions restent sur le serveur. Surveiller leur taille et conserver les versions référencées par les points d’entrée de production et de secours.
+
+## Annuaire du Conseil national des barreaux
+
+Les fiches publiques proviennent de l’[annuaire des avocats de France](https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france) (CNB, Licence Ouverte 2.0). Le fichier du 15 décembre 2026 contient 81 669 lignes. Une ligne avec un nom illisible a été écartée. Aucun compte ni créneau n’est créé.
+
+Pour préparer une actualisation, télécharger le CSV original et exécuter `python3 bin/build-directory.py fichier.csv AAAA-MM-JJ /tmp/cnb-nouveau.sqlite` avec la date de l’export et un chemin libre. Contrôler les chiffres, les éventuelles exclusions et les demandes de retrait avant de remplacer atomiquement `var/database/cnb.sqlite` dans le dossier privé. Ne jamais versionner ces données. La recherche retourne en priorité les profils publiés, puis les entrées CNB avec `source`, `snapshot` et `specialties`, sans identifiant de réservation. Les filtres GPS excluent les fiches sans coordonnées du CNB.

@@ -8,6 +8,7 @@ use App\Domain\Lawyer\LawyerProfile;
 use App\Infrastructure\Database\ConnectionFactory;
 use App\Infrastructure\Lawyer\Persistence\PdoLawyerProfileRepository;
 use App\Application\Lawyer\Search\LawyerSearchCriteria;
+use App\Infrastructure\Lawyer\Persistence\CnbDirectory;
 use PDO;
 use PHPUnit\Framework\TestCase;
 
@@ -23,6 +24,27 @@ final class PdoLawyerProfileRepositoryTest extends TestCase
         $this->connection->exec((string) file_get_contents($root . '/database/migrations/002_lawyer_profiles.sql'));
         $this->connection->exec((string) file_get_contents($root . '/database/migrations/003_profile_review.sql'));
         $this->connection->exec("INSERT INTO users (email, password_hash, role) VALUES ('avocat@example.com', 'hash', 'lawyer')");
+    }
+
+    public function testDirectoryFiltersWithoutGrantingAccountOrAppointmentAccess(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'directory');
+        self::assertIsString($path);
+        try {
+            $db = new PDO('sqlite:' . $path);
+            $db->exec('CREATE TABLE directory(bar_name,last_name,first_name,postal_code,city,city_key,specialties,snapshot)');
+            $db->exec("INSERT INTO directory VALUES ('PARIS','TEST','Alice','75001','PARIS','PARIS','Droit pénal','2026-12-15')");
+            $repository = new PdoLawyerProfileRepository($this->connection, new CnbDirectory($path));
+            $items = $repository->search(new LawyerSearchCriteria(city: 'Paris', specialtyId: 2));
+            self::assertCount(1, $items);
+            self::assertSame('CNB', $items[0]['source']);
+            self::assertArrayNotHasKey('id', $items[0]);
+            self::assertSame([], $repository->search(new LawyerSearchCriteria(specialtyId: 1)));
+            self::assertSame([], $repository->search(new LawyerSearchCriteria(page: 2)));
+            self::assertSame([], $repository->search(new LawyerSearchCriteria(latitude: 48.8, longitude: 2.3)));
+        } finally {
+            unlink($path);
+        }
     }
 
     public function testItPersistsAndUpdatesAProfileWithItsSpecialties(): void

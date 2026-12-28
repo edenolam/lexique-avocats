@@ -50,13 +50,21 @@ function setUser(user) {
   }
 }
 
-$('#search').addEventListener('submit', async (event) => {
-  event.preventDefault();
+let page = 1;
+let requestNumber = 0;
+$('#city').addEventListener('input', () => { state.coordinates = null; $('#locationStatus').textContent = ''; });
+$('#search').addEventListener('submit', (event) => { event.preventDefault(); search(1); });
+$('#previousPage').addEventListener('click', () => search(page - 1));
+$('#nextPage').addEventListener('click', () => search(page + 1));
+
+async function search(target, scroll = true) {
+  const request = ++requestNumber;
   const params = new URLSearchParams();
   const specialty = $('#specialty').value;
   const city = $('#city').value.trim();
   if (specialty) params.set('specialty_id', specialty);
-  if (city) params.set('city', city);
+  params.set('page', target);
+  if (city && !state.coordinates) params.set('city', city);
   if (state.coordinates) {
     params.set('latitude', state.coordinates.latitude);
     params.set('longitude', state.coordinates.longitude);
@@ -66,12 +74,17 @@ $('#search').addEventListener('submit', async (event) => {
   const container = $('#results');
   section.hidden = false;
   container.innerHTML = '<div class="empty-state">Recherche en cours…</div>';
-  section.scrollIntoView({ behavior: 'smooth' });
+  if (scroll) section.scrollIntoView({ behavior: 'smooth' });
   try {
     const { lawyers } = await api(`/lawyers?${params}`);
+    if (request !== requestNumber) return;
+    page = target;
+    $('#previousPage').disabled = page <= 1;
+    $('#nextPage').disabled = lawyers.length < 20;
+    $('#currentPage').textContent = 'Page ' + page;
     renderLawyers(lawyers);
-  } catch (error) { container.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; }
-});
+  } catch (error) { if (request !== requestNumber) return; container.innerHTML = `<div class="empty-state">${escapeHtml(error.message)}</div>`; }
+}
 
 function renderLawyers(lawyers) {
   $('#resultCount').textContent = `${lawyers.length} résultat${lawyers.length > 1 ? 's' : ''}`;
@@ -80,6 +93,17 @@ function renderLawyers(lawyers) {
     return;
   }
   $('#results').innerHTML = lawyers.map((lawyer) => {
+    if (lawyer.source === 'CNB') {
+      const location = [lawyer.address.postal_code, lawyer.address.city].filter(Boolean).join(' ');
+      const date = lawyer.snapshot.split('-').reverse().join('/');
+      return `<article class="lawyer-card">
+        <div><p class="eyebrow">Barreau de ${escapeHtml(lawyer.bar_name)}</p>
+        <h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div>
+        <p class="lawyer-meta">${escapeHtml(location)}</p>
+        <div class="lawyer-modes">${lawyer.specialties.map(s => `<span>${escapeHtml(s)}</span>`).join('')}</div>
+        <small>CNB · ${escapeHtml(date)} · Sans réservation en ligne</small>
+      </article>`;
+    }
     const modes = [lawyer.consultation_modes.video && 'Visioconférence', lawyer.consultation_modes.in_person && 'En cabinet'].filter(Boolean);
     const distance = lawyer.distance_km == null ? '' : ` · ${lawyer.distance_km} km`;
     return `<article class="lawyer-card"><div><p class="eyebrow">${escapeHtml(lawyer.bar_name)}</p><h3>Me ${escapeHtml(lawyer.first_name)} ${escapeHtml(lawyer.last_name)}</h3></div><p class="lawyer-meta">${escapeHtml(lawyer.address.city)}${distance}</p><div class="lawyer-modes">${modes.map(mode => `<span>${mode}</span>`).join('')}</div><button class="button button-primary" data-lawyer="${lawyer.id}">Voir les disponibilités</button></article>`;
@@ -137,4 +161,4 @@ $('#dashboardLink').addEventListener('click', async (event) => { event.preventDe
 
 function escapeHtml(value) { const node = document.createElement('span'); node.textContent = String(value ?? ''); return node.innerHTML; }
 
-loadSpecialties(); loadUser(); loadCsrf();
+loadSpecialties(); loadUser(); loadCsrf(); search(1, false);

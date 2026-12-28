@@ -79,7 +79,7 @@ final readonly class LawyerProfileController
             page: $this->queryInt($request, 'page') ?? 1,
             perPage: $this->queryInt($request, 'per_page') ?? 20,
         );
-        $results = array_map(fn ($result): array => [
+        $results = array_map(fn ($result): array => is_array($result) ? $result : [
             ...$this->serialize($result->profile),
             'distance_km' => $result->distanceKm,
         ], $this->searchLawyers->execute($criteria));
