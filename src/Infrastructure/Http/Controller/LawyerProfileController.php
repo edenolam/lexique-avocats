@@ -71,6 +71,7 @@ final readonly class LawyerProfileController
     public function search(Request $request): Response
     {
         $criteria = new LawyerSearchCriteria(
+            name: $this->queryString($request, 'name'),
             city: $this->queryString($request, 'city'),
             specialtyId: $this->queryInt($request, 'specialty_id'),
             latitude: $this->queryFloat($request, 'latitude'),

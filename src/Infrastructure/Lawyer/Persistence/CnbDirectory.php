@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Lawyer\Persistence;
 
+use App\Application\Lawyer\Search\LawyerSearchCriteria;
 use PDO;
 
 final readonly class CnbDirectory
@@ -20,24 +21,49 @@ final readonly class CnbDirectory
     }
 
     /** @return list<array<string, mixed>> */
-    public function search(?string $city, ?string $specialty, int $offset, int $limit): array
+    public function search(LawyerSearchCriteria $criteria, ?string $specialty, int $offset, int $limit): array
     {
         if (!is_file($this->file) || $limit <= 0) {
             return [];
         }
-        $db = new PDO('sqlite:' . $this->file);
+        $dsn = 'sqlite:' . $this->file;
+        $db = PHP_VERSION_ID >= 80400 ? new \Pdo\Sqlite($dsn) : new PDO($dsn);
         $db->exec('PRAGMA query_only = ON');
-        $sql = 'SELECT * FROM directory WHERE 1=1';
+        $city = $criteria->city;
         $params = [];
+        $sql = 'SELECT *, NULL AS distance_km FROM directory WHERE 1=1';
+        $order = 'last_name, first_name, rowid';
+        $latitude = $criteria->latitude;
+        $longitude = $criteria->longitude;
+        if ($latitude !== null && $longitude !== null) {
+            $distance = static fn (float $lat, float $lon): float =>
+                PdoLawyerProfileRepository::distanceKm($latitude, $longitude, $lat, $lon);
+            if ($db instanceof \Pdo\Sqlite) {
+                $db->createFunction('km', $distance, 2);
+            } else {
+                $db->sqliteCreateFunction('km', $distance, 2);
+            }
+            $sql = 'SELECT *, km(latitude,longitude) AS distance_km FROM directory
+                    WHERE latitude IS NOT NULL AND longitude IS NOT NULL';
+            if ($criteria->radiusKm !== null) {
+                $sql .= ' AND latitude BETWEEN ? AND ? AND distance_km <= CAST(? AS REAL)';
+                $params = [$latitude - $criteria->radiusKm / 110, $latitude + $criteria->radiusKm / 110, $criteria->radiusKm];
+            }
+            $order = 'distance_km, ' . $order;
+        }
+        foreach ($criteria->terms() as $term) {
+            $sql .= ' AND instr(name_key, ?) > 0';
+            $params[] = $term;
+        }
         if (trim($city ?? '') !== '') {
             $sql .= ' AND city_key = ?';
-            $params[] = str_replace('-', ' ', mb_strtoupper(trim((string) $city)));
+            $params[] = LawyerSearchCriteria::key((string) $city);
         }
         if ($specialty !== null) {
             $sql .= " AND instr('|' || specialties || '|', ?) > 0";
             $params[] = '|' . (self::SPECIALTIES[$specialty] ?? $specialty) . '|';
         }
-        $statement = $db->prepare($sql . " ORDER BY last_name, first_name, rowid LIMIT $limit OFFSET $offset");
+        $statement = $db->prepare($sql . " ORDER BY $order LIMIT $limit OFFSET $offset");
         $statement->execute($params);
         $items = [];
         while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
@@ -47,7 +73,11 @@ final readonly class CnbDirectory
                 'bar_name' => $row['bar_name'],
                 'first_name' => $row['first_name'],
                 'last_name' => $row['last_name'],
-                'address' => ['city' => $row['city'], 'postal_code' => $row['postal_code']],
+                'address' => [
+                    'city' => $row['city'], 'postal_code' => $row['postal_code'],
+                    'latitude' => $row['latitude'], 'longitude' => $row['longitude'],
+                ],
+                'distance_km' => $row['distance_km'] === null ? null : round((float) $row['distance_km'], 2),
                 'specialties' => $row['specialties'] === '' ? [] : explode('|', $row['specialties']),
             ];
         }

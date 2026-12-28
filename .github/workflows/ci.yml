@@ -46,6 +46,8 @@ jobs:
 
       - name: Exécuter les tests PHPUnit
         run: composer test
+      - name: Tester la mise à jour CNB
+        run: python3 -B tests/test_cnb.py
 
   deploy:
     name: Déployer sur Hostinger
