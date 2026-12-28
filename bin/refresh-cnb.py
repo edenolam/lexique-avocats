@@ -71,3 +71,5 @@ def refresh(directory):
 if __name__ == "__main__":
     os.umask(0o077)
     refresh(Path(sys.argv[1]))
+    from contacts import refresh as refresh_contacts
+    refresh_contacts(Path(sys.argv[1]))

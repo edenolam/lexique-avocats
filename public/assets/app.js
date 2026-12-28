@@ -39,6 +39,7 @@ async function loadUser() {
 }
 
 function setUser(user) {
+  $("#claim-list").replaceChildren();
   state.user = user;
   $('#accountButton').textContent = user ? 'Mon espace' : 'Se connecter';
   $('#authForms').hidden = Boolean(user);
@@ -167,8 +168,77 @@ $('#registerForm').addEventListener('submit', async (event) => {
 });
 
 $('#logoutButton').addEventListener('click', async () => { await api('/auth/logout', { method: 'POST' }); state.csrf = null; setUser(null); dialog.close(); });
-$('#dashboardLink').addEventListener('click', async (event) => { event.preventDefault(); dialog.close(); alert('Le tableau de bord visuel arrive dans la prochaine étape. Toutes vos données sont déjà disponibles dans l’API.'); });
+$('#dashboardLink').addEventListener('click', async (event) => { event.preventDefault(); if (state.user?.role === 'admin') return listClaims(); dialog.close(); alert('Le tableau de bord visuel arrive dans la prochaine étape. Toutes vos données sont déjà disponibles dans l’API.'); });
 
 function escapeHtml(value) { const node = document.createElement('span'); node.textContent = String(value ?? ''); return node.innerHTML; }
 
 loadSpecialties(); loadUser(); loadCsrf(); search(1, false);
+
+async function listClaims() {
+  const box = $('#claim-list');
+  box.textContent = 'Chargement…';
+  try {
+    const { claims, reports, hidden } = await api('/admin/claims');
+    if (state.user?.role !== 'admin') return;
+    box.textContent = 'Revendications · ' + claims.length;
+    for (const profile of new Set([...reports.map(item => item.profile), ...hidden])) {
+      const row = document.createElement('p');
+      const link = document.createElement('a');
+      link.href = '/avocats/fiche-c' + profile;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = (hidden.includes(profile) ? 'Coordonnées masquées' : 'Retrait demandé') + ' · ' + profile + ' ↗';
+      row.append(link);
+      for (const action of hidden.includes(profile) ? ['restore'] : ['hide','restore']) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button button-ghost';
+        button.textContent = action === 'hide' ? 'Masquer' : hidden.includes(profile) ? 'Rétablir' : 'Classer sans suite';
+        button.onclick = async () => {
+          if (!confirm(button.textContent + ' ?')) return;
+          try {
+            await api('/admin/claims/' + profile, {method:'POST', body:{action}});
+            await listClaims();
+          } catch (error) { alert(error.message); }
+        };
+        row.append(button);
+      }
+      box.append(row);
+    }
+    for (const item of claims) {
+      const row = document.createElement('section');
+      const title = document.createElement('p');
+      title.textContent = '#' + item.id + ' · ' + item.email + ' · ' + (item.status === 'pending' ? 'En attente' : 'Validée');
+      row.append(title);
+      if (item.path) {
+        const link = document.createElement('a');
+        link.href = item.path;
+        link.target = '_blank';
+        link.rel = 'noopener';
+        link.textContent = item.path.split('/').pop() + ' ↗';
+        row.append(link);
+      }
+      const actions = item.status === 'pending' ? {approved:'Valider', rejected:'Refuser'} : {revoked:'Révoquer'};
+      for (const [action, label] of Object.entries(actions)) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button button-ghost';
+        button.textContent = label;
+        button.onclick = async () => {
+          const body = {action, claim:item.id};
+          if (action === 'approved') {
+            body.code = prompt('Appelez le cabinet via un numéro vérifié indépendamment. Confirmez l’identité, la fiche et le compte avec l’avocat. Saisissez le code lu dans son espace.');
+            if (!body.code) return;
+            body.verified = true;
+          } else if (!confirm(label + ' la demande nº ' + item.id + ' ?')) return;
+          try {
+            await api('/admin/claims/' + item.profile, {method:'POST', body});
+            await listClaims();
+          } catch (error) { alert(error.message); }
+        };
+        row.append(button);
+      }
+      box.append(row);
+    }
+  } catch (error) { box.textContent = error.message; }
+}

@@ -9,6 +9,7 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
+use App\Infrastructure\Http\Controller\ClaimController;
 use App\Application\Health\CheckHealth;
 use App\Application\Availability\Manage\ManageAvailability;
 use App\Application\Availability\Slots\GetAvailableSlots;
@@ -218,6 +219,13 @@ $router->post('/auth/register/client', [$identity, 'registerClient']);
 $router->post('/auth/register/lawyer', [$identity, 'registerLawyer']);
 $router->post('/auth/login', [$identity, 'login']);
 $router->post('/auth/logout', [$identity, 'logout']);
+$claims = new ClaimController($connection, $cnbFile, $currentUser);
+$router->get('/claims/{id}', [$claims, 'manage']);
+$router->post('/claims/{id}', [$claims, 'manage']);
+$router->put('/claims/{id}', [$claims, 'manage']);
+$router->post('/claims/{id}/report', [$claims, 'report']);
+$router->get('/admin/claims', [$claims, 'review']);
+$router->post('/admin/claims/{id}', [$claims, 'review']);
 $router->get('/auth/me', [$identity, 'me']);
 $router->get('/auth/csrf', [$security, 'csrfToken']);
 $router->get('/specialties', [$lawyers, 'specialties']);
