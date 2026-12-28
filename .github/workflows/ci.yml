@@ -46,3 +46,33 @@ jobs:
 
       - name: Exécuter les tests PHPUnit
         run: composer test
+
+  deploy:
+    name: Déployer sur Hostinger
+    needs: quality
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: production
+      url: https://lexique-avocats.edenolam.com
+    concurrency:
+      group: hostinger-production
+      cancel-in-progress: false
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publier le commit validé
+        env:
+          DEPLOY_KEY: ${{ secrets.HOSTINGER_DEPLOY_KEY }}
+          SSH_TARGET: ${{ vars.HOSTINGER_TARGET }}
+        run: |
+          umask 077
+          key=$(mktemp)
+          trap 'rm -f "$key"' EXIT
+          printf '%s\n' "$DEPLOY_KEY" > "$key"
+          unset DEPLOY_KEY
+          ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
+            -o ConnectTimeout=20 -p 65002 "$SSH_TARGET" "$GITHUB_SHA"

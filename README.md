@@ -261,3 +261,13 @@ Chaque réponse contient `X-Request-ID`. Un identifiant sûr fourni par le clien
 - `Presentation` : transport HTTP, requêtes, réponses et routage
 
 Les dépendances vont de l'extérieur vers le domaine. Le domaine ne dépend ni de PDO ni du protocole HTTP.
+
+## Déploiement Hostinger
+
+Chaque push sur `main`, y compris une fusion, déclenche la publication après réussite de toute la matrice PHP. Les pull requests et les lancements manuels exécutent uniquement les contrôles. Les déploiements sont sérialisés. Une version dépassée est refusée par le serveur.
+
+L’environnement GitHub `production` est limité à la branche `main`. Il contient la variable `HOSTINGER_TARGET` (utilisateur SSH et hôte) et le secret `HOSTINGER_DEPLOY_KEY`. La clé publique du serveur est épinglée dans `deploy/known_hosts`. La clé de déploiement est limitée par `restrict,command="..."` dans `authorized_keys` à l’exécution du script installé sur Hostinger. Lors d’une modification de `deploy/hostinger.sh`, contrôler et réinstaller ce script séparément dans `~/lexique-avocats/deploy.sh` avec le compte d’administration.
+
+Le serveur récupère le commit public de `main` et crée une version privée dans `~/lexique-avocats/releases/`. Chaque version réutilise le fichier `.env` et le répertoire `var/` de `~/lexique-avocats/`. Le fichier `.htaccess` de production reste géré sur le serveur. Seuls le point d’entrée PHP et le répertoire `public/assets` sont publiés dans le dossier web.
+
+Avant les migrations, le script sauvegarde SQLite, le point d’entrée et les ressources dans `~/lexique-avocats/backups/`. En cas d’échec des contrôles HTTP, il rétablit le code et les ressources précédents. La base active reste en place pour préserver les écritures. Prévoir des migrations rétrocompatibles et examiner tout échec de migration avant de relancer. Les sauvegardes et versions restent sur le serveur. Surveiller leur taille et conserver les versions référencées par les points d’entrée de production et de secours.
