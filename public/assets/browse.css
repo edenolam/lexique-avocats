@@ -1,0 +1,13 @@
+main { max-width: 1160px; margin: auto; padding: 36px 5% 80px; overflow-wrap: anywhere }
+main nav { color: var(--green); margin: 0 0 28px }
+main a:hover, main nav a { text-decoration: underline; text-underline-offset: .2em }
+h1 { font-size: clamp(36px, 5vw, 64px); line-height: 1.1; margin-bottom: 32px }
+h2 { font: 32px Georgia, serif; margin: 44px 0 18px; color: var(--green) }
+.members, .groups { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,270px),1fr)); gap: 12px; padding: 0; list-style: none }
+.members li, .groups a { background: white; border-radius: 12px; padding: 20px; border: 1px solid var(--line); color: var(--green-dark) }
+.members a { font: 22px/1.3 Georgia, serif }
+.members small { display: block; color: var(--muted); margin-top: 8px }
+.pagination { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 28px 0 }
+.pagination > * { min-width: 42px; padding: 9px; text-align: center; background: white; border-radius: 10px; text-decoration: none }
+.pagination strong, .pagination a:hover { background: var(--green); color: white }
+@media(max-width:480px) { .site-header { padding-inline: 12px } .site-header .button { padding-inline: 10px } }

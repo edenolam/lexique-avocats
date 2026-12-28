@@ -297,3 +297,9 @@ Les résultats exposent `profile_url` pour ouvrir une page HTML rendue côté se
 Le fichier `/robots.txt` déclare `/sitemap.xml`. Les sitemaps sont générés par lots de 5 000 fiches à partir de la version active du CNB et des seuls profils publiés sur la plateforme.
 
 Pour une base CNB antérieure à cette évolution, exécuter `python3 bin/build-directory.py --index chemin-vers-copie.sqlite` sur une copie privée et inscriptible avant la mise en service. Vérifier les identifiants et remplacer le fichier actif sous verrou après sauvegarde. Lors des actualisations, le rapprochement utilise le barreau, le nom, le prénom et la date de serment, puis l’adresse pour distinguer les homonymes. Un changement d’identité, de barreau ou une correspondance ambiguë peut produire une nouvelle URL. Les identifiants internes ne sont pas des numéros officiels du CNB.
+
+### Navigation dans l’annuaire
+
+Depuis `/avocats/france`, les liens HTML mènent aux villes, spécialités et barreaux, puis aux fiches publiques. Les combinaisons comme `/avocats/paris/droit-du-travail` existent uniquement pour les spécialités renseignées. Les listes sont paginées par 50 avec `?page=2` et les URL canoniques figurent dans `/sitemap-pages.xml`.
+
+Après `composer install`, la construction CNB appelle automatiquement PHP CLI pour préparer les tables de navigation. Pour mettre à niveau un ancien export, lancer `php bin/index-directory.php chemin/vers/copie.sqlite` sur une copie privée et inscriptible du fichier CNB. Contrôler son intégrité et la couverture des fiches avant de remplacer le fichier en lecture seule sous verrou de déploiement. Les profils locaux publiés sont ajoutés lors de la consultation.

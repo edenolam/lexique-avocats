@@ -121,6 +121,7 @@ def build(source, date, output, previous=None):
         "SELECT count(*), count(DISTINCT bar_name), count(latitude) FROM directory").fetchone(),
           "Exclues :", skipped)
     db.close()
+    subprocess.check_call(["php", str(pathlib.Path(__file__).with_name("index-directory.php")), str(output)])
 
 
 if __name__ == "__main__":

@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Http\Controller;
 
+use App\Infrastructure\Lawyer\Persistence\DirectoryCatalog;
+use App\Presentation\Http\DirectoryLinks;
+use App\Presentation\Http\DirectoryPage;
 use App\Presentation\Http\LawyerPage;
 use App\Presentation\Http\LawyerUrl;
 use App\Presentation\Http\Request;
 use App\Presentation\Http\Response;
 use PDO;
 
-final readonly class PublicDirectoryController
+final class PublicDirectoryController
 {
     private const SIZE = 5000;
 
-    public function __construct(private PDO $app, private string $directory)
+    public function __construct(private readonly PDO $app, private readonly string $directory)
     {
     }
 
@@ -35,7 +38,7 @@ final readonly class PublicDirectoryController
             return $this->sitemap($parts[1], (int) $parts[2]);
         }
         if (!preg_match('/^[a-z0-9-]+-(c[0-9a-f]{16}|p[1-9][0-9]{0,17})$/D', $slug, $parts)) {
-            return self::missing();
+            return $this->browse($request);
         }
         $key = $parts[1];
         $id = substr($key, 1);
@@ -58,6 +61,29 @@ final readonly class PublicDirectoryController
             return new Response('', 301, ['Location' => $path]);
         }
         return Response::html(LawyerPage::render($row, LawyerUrl::ORIGIN . $path));
+    }
+
+    private ?DirectoryCatalog $catalog = null;
+
+    private function catalog(): DirectoryCatalog
+    {
+        return $this->catalog ??= new DirectoryCatalog($this->app, $this->cnb());
+    }
+
+    public function browse(Request $request): Response
+    {
+        $path = rtrim($request->path, '/');
+        $page = $request->query['page'] ?? '1';
+        if (
+            !is_string($page) || !preg_match('/^[1-9][0-9]{0,5}$/D', $page)
+            || (int) $page > $this->catalog()->countPages($path)
+        ) {
+            return self::missing();
+        }
+        if ($request->path !== $path || ($page === '1' && isset($request->query['page']))) {
+            return new Response('', 301, ['Location' => DirectoryLinks::page($path, (int) $page)]);
+        }
+        return Response::html(DirectoryPage::render($this->catalog(), $path, (int) $page));
     }
 
     private static function missing(): Response
@@ -90,7 +116,11 @@ final readonly class PublicDirectoryController
 
     public function pages(Request $request): Response
     {
-        return self::xml('urlset', '<url><loc>' . LawyerUrl::ORIGIN . '/</loc></url>');
+        $body = '<url><loc>' . LawyerUrl::ORIGIN . '/</loc></url>';
+        foreach ($this->catalog()->urls() as $url) {
+            $body .= '<url><loc>' . LawyerUrl::ORIGIN . htmlspecialchars($url, ENT_XML1) . '</loc></url>';
+        }
+        return self::xml('urlset', $body);
     }
 
     private function sitemap(string $source, int $page): Response
