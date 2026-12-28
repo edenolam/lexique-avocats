@@ -1,0 +1,25 @@
+main { width: min(1050px, 90%); margin: 0 auto; padding: 38px 0 70px; overflow-wrap: anywhere; }
+nav, .source { color: #53645c; font-size: 14px; }
+nav a, .source a { text-decoration: underline; text-underline-offset: 3px; }
+nav a { margin-right: 8px; }
+article { margin: 26px 0; border-radius: 22px; background: white; overflow: hidden; box-shadow: var(--shadow); }
+article header { background: var(--green-dark); color: white; display: flex; gap: 30px; align-items: center; padding: clamp(24px, 5vw, 56px); }
+article header p { margin: 12px 0 0; color: var(--sage); }
+article .eyebrow { color: #f0d7ae; margin: 0 0 12px; }
+.monogram { display: grid; place-items: center; background: var(--sage); color: var(--green-dark); border-radius: 50%; width: 100px; height: 100px; flex: none; font: 38px Georgia, serif; }
+h1, h2 { font: 500 clamp(31px, 4vw, 54px)/1.12 Georgia, serif; margin: 0; }
+h2 { font-size: 28px; }
+.columns { display: grid; grid-template-columns: 1.5fr 1fr; gap: 42px; align-items: start; padding: clamp(24px, 5vw, 56px); }
+aside { background: #eff4ef; border-radius: 14px; padding: 28px; }
+address { font-style: normal; margin: 18px 0; }
+dl { margin-bottom: 0; }
+dl div { padding: 14px 0; border-top: 1px solid var(--line); }
+dt { color: #53645c; font-size: 14px; }
+dd { margin: 4px 0 0; font-weight: 600; }
+@media (max-width: 700px) {
+  .columns { grid-template-columns: minmax(0,1fr); gap: 16px; }
+  article header { flex-direction: column; align-items: start; gap: 18px; }
+  .monogram { width: 62px; height: 62px; font-size: 24px; }
+  .site-header .button { padding: 9px; font-size: 13px; }
+  .brand { font-size: 17px; }
+}

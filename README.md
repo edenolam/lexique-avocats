@@ -289,3 +289,11 @@ La carte couvre tous les résultats géolocalisés, indépendamment de la page d
 Le navigateur regroupe les positions proches à chaque zoom ou déplacement. Un clic sur un groupe rapproche la carte. Pour les cabinets partageant une position, les fiches sont chargées à la demande via `office_lat` et `office_lon` avec les mêmes filtres, par lots de 50. Une fiche sans coordonnées reste accessible dans la liste.
 
 Leaflet est servi localement avec sa licence dans `public/assets/leaflet/`. Le navigateur demande les tuiles de la zone affichée à [OpenStreetMap](https://operations.osmfoundation.org/policies/tiles/). Les noms et les filtres de recherche ne sont pas transmis dans les requêtes de tuiles.
+
+## Pages individuelles et référencement
+
+Les résultats exposent `profile_url` pour ouvrir une page HTML rendue côté serveur sous `/avocats/{prenom-nom-ville-identifiant}`. La même adresse est accessible depuis l’aperçu d’un marqueur. Les brouillons et les identifiants absents renvoient une erreur 404. Un libellé obsolète associé à un identifiant valide redirige vers l’adresse canonique. Le domaine canonique est défini dans `LawyerUrl::ORIGIN` et dans `public/app.html`.
+
+Le fichier `/robots.txt` déclare `/sitemap.xml`. Les sitemaps sont générés par lots de 5 000 fiches à partir de la version active du CNB et des seuls profils publiés sur la plateforme.
+
+Pour une base CNB antérieure à cette évolution, exécuter `python3 bin/build-directory.py --index chemin-vers-copie.sqlite` sur une copie privée et inscriptible avant la mise en service. Vérifier les identifiants et remplacer le fichier actif sous verrou après sauvegarde. Lors des actualisations, le rapprochement utilise le barreau, le nom, le prénom et la date de serment, puis l’adresse pour distinguer les homonymes. Un changement d’identité, de barreau ou une correspondance ambiguë peut produire une nouvelle URL. Les identifiants internes ne sont pas des numéros officiels du CNB.

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Lawyer\Persistence;
 
 use App\Application\Lawyer\Search\LawyerSearchCriteria;
+use App\Presentation\Http\LawyerUrl;
 use PDO;
 
 final readonly class CnbDirectory
@@ -33,6 +34,12 @@ final readonly class CnbDirectory
         while ($row = $statement->fetch(PDO::FETCH_ASSOC)) {
             $items[] = [
                 'source' => 'CNB',
+                'profile_url' => isset($row['public_id']) ? LawyerUrl::path(
+                    $row['first_name'],
+                    $row['last_name'],
+                    $row['city'],
+                    'c' . $row['public_id']
+                ) : null,
                 'snapshot' => $row['snapshot'],
                 'bar_name' => $row['bar_name'],
                 'first_name' => $row['first_name'],

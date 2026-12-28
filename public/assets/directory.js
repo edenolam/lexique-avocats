@@ -49,9 +49,12 @@ const directory = (() => {
     if (lawyer.source === 'CNB') {
       add(content, 'p', `Source CNB du ${date(lawyer.snapshot)} · Sans réservation en ligne`, 'lawyer-meta');
     }
+    if (lawyer.profile_url) {
+      add(content, 'a', 'Consulter la fiche complète →', 'button button-primary').href = lawyer.profile_url;
+    }
     if (hasPoint(lawyer)) {
       const [lat, lon] = position(lawyer);
-      const link = add(content, 'a', 'Ouvrir dans OpenStreetMap ↗', 'button button-primary');
+      const link = add(content, 'a', 'Ouvrir dans OpenStreetMap ↗', 'button button-ghost');
       link.href = `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}`;
       link.target = '_blank';
       link.rel = 'noopener noreferrer';
@@ -62,7 +65,7 @@ const directory = (() => {
   }
 
   list.addEventListener('click', event => {
-    const button = event.target.closest('[data-profile]');
+    const button = event.target.closest('button[data-profile]');
     if (button) profile(results[Number(button.dataset.profile)]);
   });
 

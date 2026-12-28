@@ -12,6 +12,8 @@ use App\Application\Lawyer\Review\SubmitLawyerProfile;
 use App\Application\Lawyer\Search\LawyerSearchCriteria;
 use App\Application\Lawyer\Search\SearchLawyers;
 use App\Domain\Lawyer\LawyerProfile;
+use App\Domain\Lawyer\ProfileStatus;
+use App\Presentation\Http\LawyerUrl;
 use App\Presentation\Http\Request;
 use App\Presentation\Http\Response;
 use InvalidArgumentException;
@@ -98,6 +100,12 @@ final readonly class LawyerProfileController
     {
         return [
             'id' => $profile->id,
+            'profile_url' => $profile->status === ProfileStatus::Published ? LawyerUrl::path(
+                $profile->firstName,
+                $profile->lastName,
+                $profile->city,
+                'p' . $profile->id
+            ) : null,
             'first_name' => $profile->firstName,
             'last_name' => $profile->lastName,
             'bar_name' => $profile->barName,

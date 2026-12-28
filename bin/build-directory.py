@@ -1,7 +1,9 @@
 """Build an isolated CNB snapshot. Only office addresses go to IGN."""
 import csv
 import datetime
+import hashlib
 import io
+import itertools
 import pathlib
 import re
 import sqlite3
@@ -43,7 +45,34 @@ def geocode(addresses):
     return result
 
 
-def build(source, date, output):
+def index_profiles(db, previous=None):
+    """Keep IDs across reordered exports. Only reconcile moves for unambiguous groups."""
+    columns = "bar_name,last_name,first_name,coalesce(oath_date,''),street,postal_code"
+    if previous:
+        db.execute("ATTACH DATABASE ? AS prior", (str(previous),))
+    db.execute("ALTER TABLE directory ADD COLUMN public_id TEXT")
+    db.execute("CREATE UNIQUE INDEX public_ids ON directory(public_id)")
+    db.execute("CREATE INDEX identities ON directory(" + columns + ")")
+    # Read in identity order to limit memory use on shared hosting.
+    cursor = db.execute("SELECT rowid," + columns + " FROM directory ORDER BY " + columns)
+    for identity, rows in itertools.groupby(cursor, lambda row: row[1:5]):
+        group = list(rows)
+        old = {}
+        if previous:
+            sql = ("SELECT street,postal_code,public_id FROM prior.directory WHERE "
+                   "bar_name=? AND last_name=? AND first_name=? AND coalesce(oath_date,'')=?")
+            old = {(street, postal): token for street, postal, token in db.execute(sql, identity)}
+        for row in group:
+            token = old.get(row[5:])
+            if not token and len(group) == len(old) == 1:
+                token = next(iter(old.values()))
+            if not token:
+                values = row[1:] if len(group) > 1 or old else identity
+                token = hashlib.sha256(repr(values).encode()).hexdigest()[:16]
+            db.execute("UPDATE directory SET public_id=? WHERE rowid=?", (token, row[0]))
+
+
+def build(source, date, output, previous=None):
     datetime.datetime.strptime(date, "%Y-%m-%d")
     records = []
     skipped = 0
@@ -86,6 +115,7 @@ def build(source, date, output):
     db.execute("CREATE INDEX names ON directory(last_name,first_name)")
     db.execute("CREATE INDEX cities ON directory(city_key,last_name,first_name)")
     db.execute("CREATE INDEX geo ON directory(latitude,longitude)")
+    index_profiles(db, previous)
     db.commit()
     print("Entrées, barreaux, géocodées :", db.execute(
         "SELECT count(*), count(DISTINCT bar_name), count(latitude) FROM directory").fetchone(),
@@ -94,4 +124,10 @@ def build(source, date, output):
 
 
 if __name__ == "__main__":
-    build(*sys.argv[1:])
+    if sys.argv[1] == "--index":
+        # Run on a private copy of an existing snapshot.
+        with sqlite3.connect(sys.argv[2]) as connection:
+            connection.execute("BEGIN")
+            index_profiles(connection)
+    else:
+        build(*sys.argv[1:])

@@ -97,7 +97,9 @@ function renderLawyers(lawyers) {
     return;
   }
   $('#results').innerHTML = lawyers.map((lawyer, index) => {
-    const detail = `<button type="button" class="button button-ghost profile-link" data-profile="${index}">Voir la fiche →</button>`;
+    const detail = lawyer.profile_url
+      ? `<a href="${lawyer.profile_url}" class="button button-ghost profile-link" data-profile="${index}">Voir la fiche →</a>`
+      : `<button type="button" class="button button-ghost profile-link" data-profile="${index}">Voir la fiche →</button>`;
     if (lawyer.source === 'CNB') {
       const location = [lawyer.address.postal_code, lawyer.address.city].filter(Boolean).join(' ');
       const distance = lawyer.distance_km == null ? '' : ` · ${lawyer.distance_km} km`;
