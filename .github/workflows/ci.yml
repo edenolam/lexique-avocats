@@ -82,6 +82,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$DEPLOY_KEY" > "$key"
           unset DEPLOY_KEY
+          # Réessayer uniquement la connexion TCP, sans rejouer la commande distante.
           ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
-            -o ConnectTimeout=20 -p 65002 "$SSH_TARGET" "$GITHUB_SHA"
+            -o ConnectionAttempts=4 -o ConnectTimeout=30 -p 65002 "$SSH_TARGET" "$GITHUB_SHA"
