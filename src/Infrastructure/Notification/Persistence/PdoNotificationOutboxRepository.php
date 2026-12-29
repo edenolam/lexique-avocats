@@ -18,7 +18,13 @@ final readonly class PdoNotificationOutboxRepository implements NotificationOutb
     public function claimPending(int $limit): array
     {
         $limit = max(1, min($limit, 100));
-        $this->beginWriteTransaction();
+        // PHP 8.3 PDO does not track SQLite transactions opened with BEGIN IMMEDIATE.
+        $sqlite = $this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
+        if ($sqlite) {
+            $this->connection->exec('BEGIN IMMEDIATE');
+        } else {
+            $this->connection->beginTransaction();
+        }
         try {
             $rows = $this->connection->query("SELECT id, event_type, payload FROM notification_outbox
                 WHERE status = 'pending' AND available_at <= CURRENT_TIMESTAMP
@@ -28,9 +34,15 @@ final readonly class PdoNotificationOutboxRepository implements NotificationOutb
                 $statement = $this->connection->prepare('UPDATE notification_outbox SET status = \'processing\' WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
                 $statement->execute($ids);
             }
-            $this->connection->commit();
+            if ($sqlite) {
+                $this->connection->exec('COMMIT');
+            } else {
+                $this->connection->commit();
+            }
         } catch (Throwable $exception) {
-            if ($this->connection->inTransaction()) {
+            if ($sqlite) {
+                $this->connection->exec('ROLLBACK');
+            } elseif ($this->connection->inTransaction()) {
                 $this->connection->rollBack();
             }
             throw $exception;
@@ -60,14 +72,5 @@ final readonly class PdoNotificationOutboxRepository implements NotificationOutb
             last_error = :error
             WHERE id = :id AND status = 'processing'");
         $statement->execute(['id' => $id, 'error' => mb_substr($error, 0, 2000)]);
-    }
-
-    private function beginWriteTransaction(): void
-    {
-        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
-            $this->connection->exec('BEGIN IMMEDIATE');
-            return;
-        }
-        $this->connection->beginTransaction();
     }
 }
