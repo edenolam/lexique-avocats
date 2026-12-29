@@ -1,0 +1,10 @@
+DirectoryIndex index.php
+RewriteEngine On
+RewriteRule ^\.well-known/acme-challenge/ - [L]
+RewriteRule (^|/)\. - [F]
+RewriteCond %{HTTP_HOST} !^lexique-avocats\.edenolam\.com$ [NC,OR]
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ https://lexique-avocats.edenolam.com%{REQUEST_URI} [R=302,L]
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L]

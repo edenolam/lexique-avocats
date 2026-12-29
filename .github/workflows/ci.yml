@@ -24,6 +24,13 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Vérifier les fichiers publics Hostinger
+        run: |
+          bash -n deploy/hostinger.sh
+          grep -Fxq 'RewriteRule ^ index.php [L]' public/.htaccess
+          google=google3079ea9852159211.html
+          test "$(cat "public/$google")" = "google-site-verification: $google"
+
       - name: Configurer PHP et Composer
         uses: shivammathur/setup-php@v2
         with:
