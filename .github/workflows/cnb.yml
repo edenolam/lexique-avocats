@@ -32,4 +32,4 @@ jobs:
           unset DEPLOY_KEY
           ssh -T -i "$key" -o BatchMode=yes -o IdentitiesOnly=yes \
             -o StrictHostKeyChecking=yes -o UserKnownHostsFile=deploy/known_hosts \
-            -o ConnectTimeout=20 -p 65002 "$SSH_TARGET" refresh-cnb
+            -o ConnectionAttempts=4 -o ConnectTimeout=30 -p 65002 "$SSH_TARGET" refresh-cnb
