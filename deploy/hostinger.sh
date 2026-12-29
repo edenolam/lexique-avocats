@@ -35,6 +35,18 @@ sqlite3 "$db" ".backup '$backup/app.sqlite'"
 test "$(sqlite3 "$backup/app.sqlite" 'PRAGMA quick_check')" = ok
 cp -p "$web/index.php" "$backup/index.php"
 cp -rp "$web/assets" "$backup/assets"
+google=google3079ea9852159211.html
+files=(.htaccess "$google")
+test "$(cat "public/$google")" = "google-site-verification: $google"
+for file in "${files[@]}"; do
+    test -s "public/$file"
+    test ! -L "$web/$file"
+    if [[ -e "$web/$file" ]]; then
+        test -f "$web/$file"
+        cp -p "$web/$file" "$backup/$file"
+    fi
+    install -m 644 "public/$file" "$release/staged-$file"
+done
 php bin/migrate.php
 REQUEST_METHOD=GET REQUEST_URI=/health php public/index.php | grep -q '"status":"ok"'
 
@@ -45,6 +57,14 @@ cp -r public/assets assets
 chmod -R u=rwX,go=rX assets
 rollback() {
     trap - ERR
+    for file in "${files[@]}"; do
+        if [[ -f "$backup/$file" ]]; then
+            cp -p "$backup/$file" "$release/restore-$file"
+            mv -f "$release/restore-$file" "$web/$file"
+        elif [[ -f "$web/$file" ]]; then
+            mv "$web/$file" "$release/failed-$file"
+        fi
+    done
     if [[ -d "$release/old-assets" ]]; then
         if [[ -d "$web/assets" ]]; then mv "$web/assets" "$release/failed-assets"; fi
         mv "$release/old-assets" "$web/assets"
@@ -58,9 +78,17 @@ trap rollback ERR
 mv "$web/assets" old-assets
 mv assets "$web/assets"
 mv -f entry.php "$web/index.php"
+for file in "${files[@]}"; do
+    mv -f "$release/staged-$file" "$web/$file"
+    cmp "public/$file" "$web/$file"
+done
 url=https://lexique-avocats.edenolam.com
 curl -fsS --max-time 15 --retry 2 "$url/health?release=$sha" | grep -q '"status":"ok"'
 curl -fsS --max-time 15 "$url/?release=$sha" -o /dev/null
+curl -fsS --max-time 15 --retry 2 "$url/$google" -o "$release/google-check"
+cmp "public/$google" "$release/google-check"
+curl -fsS --max-time 15 --retry 2 "$url/sitemap.xml?release=$sha" -o "$release/sitemap-check"
+grep -q '<sitemapindex' "$release/sitemap-check"
 ln -s "$release" "$release/current-link"
 mv -Tf "$release/current-link" "$root/current"
 trap - ERR
