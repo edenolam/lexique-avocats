@@ -115,4 +115,7 @@ class DirectoryTest(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # La CI lance ce fichier directement. La découverte unittest charge déjà les deux modules.
+    from test_http import HttpTest
+
     unittest.main()
