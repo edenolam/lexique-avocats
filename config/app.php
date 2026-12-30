@@ -2,11 +2,13 @@
 
 declare(strict_types=1);
 
+$dsn = $_ENV['DATABASE_DSN'] ?? getenv('DATABASE_DSN') ?: 'sqlite:var/database/app.sqlite';
+
 return [
     'environment' => $_ENV['APP_ENV'] ?? getenv('APP_ENV') ?: 'development',
     'debug' => filter_var($_ENV['APP_DEBUG'] ?? getenv('APP_DEBUG') ?: false, FILTER_VALIDATE_BOOL),
     'database' => [
-        'dsn' => $_ENV['DATABASE_DSN'] ?? getenv('DATABASE_DSN') ?: 'sqlite:var/database/app.sqlite',
+        'dsn' => \App\Infrastructure\Database\ConnectionFactory::resolveDsn($dsn, dirname(__DIR__)),
         'user' => $_ENV['DATABASE_USER'] ?? getenv('DATABASE_USER') ?: null,
         'password' => $_ENV['DATABASE_PASSWORD'] ?? getenv('DATABASE_PASSWORD') ?: null,
     ],

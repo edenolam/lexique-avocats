@@ -25,10 +25,6 @@ if (strlen($password) < 12 || preg_match('/[a-z]/', $password) !== 1 || preg_mat
 }
 
 $config = require $root . '/config/app.php';
-$dsn = $config['database']['dsn'];
-if (str_starts_with($dsn, 'sqlite:') && !str_starts_with(substr($dsn, 7), DIRECTORY_SEPARATOR)) {
-    $config['database']['dsn'] = 'sqlite:' . $root . '/' . substr($dsn, 7);
-}
 $repository = new PdoUserRepository(ConnectionFactory::create($config['database']));
 $email = new Email($email);
 if ($repository->existsByEmail($email)) {
