@@ -11,13 +11,9 @@ permissions:
 
 jobs:
   quality:
-    name: PHP ${{ matrix.php }}
+    name: PHP 8.4
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.3', '8.4', '8.5']
 
     steps:
       - uses: actions/checkout@v4
@@ -34,7 +30,7 @@ jobs:
       - name: Configurer PHP et Composer
         uses: shivammathur/setup-php@v2
         with:
-          php-version: ${{ matrix.php }}
+          php-version: "8.4"
           extensions: mbstring, pdo_sqlite
           tools: composer:v2
           coverage: none

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Infrastructure\Notification\Persistence;
 
 use App\Application\Notification\Port\NotificationOutboxRepository;
+use App\Infrastructure\Database\WriteTransaction;
 use PDO;
 use RuntimeException;
 use Throwable;
@@ -18,13 +19,8 @@ final readonly class PdoNotificationOutboxRepository implements NotificationOutb
     public function claimPending(int $limit): array
     {
         $limit = max(1, min($limit, 100));
-        // PHP 8.3 PDO does not track SQLite transactions opened with BEGIN IMMEDIATE.
-        $sqlite = $this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite';
-        if ($sqlite) {
-            $this->connection->exec('BEGIN IMMEDIATE');
-        } else {
-            $this->connection->beginTransaction();
-        }
+        $transaction = new WriteTransaction($this->connection);
+        $transaction->begin();
         try {
             $rows = $this->connection->query("SELECT id, event_type, payload FROM notification_outbox
                 WHERE status = 'pending' AND available_at <= CURRENT_TIMESTAMP
@@ -34,17 +30,9 @@ final readonly class PdoNotificationOutboxRepository implements NotificationOutb
                 $statement = $this->connection->prepare('UPDATE notification_outbox SET status = \'processing\' WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
                 $statement->execute($ids);
             }
-            if ($sqlite) {
-                $this->connection->exec('COMMIT');
-            } else {
-                $this->connection->commit();
-            }
+            $transaction->commit();
         } catch (Throwable $exception) {
-            if ($sqlite) {
-                $this->connection->exec('ROLLBACK');
-            } elseif ($this->connection->inTransaction()) {
-                $this->connection->rollBack();
-            }
+            $transaction->rollback();
             throw $exception;
         }
 

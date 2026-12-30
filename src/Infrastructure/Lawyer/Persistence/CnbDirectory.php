@@ -76,7 +76,7 @@ final readonly class CnbDirectory
     private function query(LawyerSearchCriteria $criteria, ?string $specialty, bool $map = false): array
     {
         $dsn = 'sqlite:' . $this->file;
-        $db = PHP_VERSION_ID >= 80400 ? new \Pdo\Sqlite($dsn) : new PDO($dsn);
+        $db = new \Pdo\Sqlite($dsn);
         $db->exec('PRAGMA query_only = ON');
         $city = $criteria->city;
         $params = [];
@@ -88,11 +88,7 @@ final readonly class CnbDirectory
         if ($latitude !== null && $longitude !== null) {
             $distance = static fn (float $lat, float $lon): float =>
                 PdoLawyerProfileRepository::distanceKm($latitude, $longitude, $lat, $lon);
-            if ($db instanceof \Pdo\Sqlite) {
-                $db->createFunction('km', $distance, 2);
-            } else {
-                $db->sqliteCreateFunction('km', $distance, 2);
-            }
+            $db->createFunction('km', $distance, 2);
             $sql = 'SELECT ' . $columns . ', km(latitude,longitude) AS distance_km FROM directory
                     WHERE latitude IS NOT NULL AND longitude IS NOT NULL';
             if ($criteria->radiusKm !== null) {

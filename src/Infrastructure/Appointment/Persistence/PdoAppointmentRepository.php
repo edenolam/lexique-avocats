@@ -9,6 +9,7 @@ use App\Application\Appointment\Port\AppointmentRepository;
 use App\Domain\Appointment\Appointment;
 use App\Domain\Appointment\AppointmentMode;
 use App\Domain\Appointment\AppointmentStatus;
+use App\Infrastructure\Database\WriteTransaction;
 use DateTimeImmutable;
 use DateTimeZone;
 use PDO;
@@ -60,7 +61,8 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
 
     public function book(Appointment $appointment): Appointment
     {
-        $this->beginWriteTransaction();
+        $transaction = new WriteTransaction($this->connection);
+        $transaction->begin();
         try {
             if ($this->hasOverlap($appointment)) {
                 throw new SlotUnavailable();
@@ -68,11 +70,11 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
             $saved = $this->insert($appointment);
             $this->emitAppointmentEvent($saved, 'appointment_confirmed');
             $this->scheduleReminder($saved);
-            $this->commitWriteTransaction();
+            $transaction->commit();
 
             return $saved;
         } catch (Throwable $exception) {
-            $this->rollbackWriteTransaction();
+            $transaction->rollback();
             if ($exception instanceof PDOException) {
                 throw new SlotUnavailable();
             }
@@ -82,18 +84,19 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
 
     public function save(Appointment $appointment): Appointment
     {
-        $this->beginWriteTransaction();
+        $transaction = new WriteTransaction($this->connection);
+        $transaction->begin();
         try {
             $this->updateStatus($appointment);
             if ($appointment->status === AppointmentStatus::Cancelled) {
                 $this->cancelReminder($appointment->id ?? 0);
                 $this->emitAppointmentEvent($appointment, 'appointment_cancelled');
             }
-            $this->commitWriteTransaction();
+            $transaction->commit();
 
             return $appointment;
         } catch (Throwable $exception) {
-            $this->rollbackWriteTransaction();
+            $transaction->rollback();
             throw $exception;
         }
     }
@@ -113,7 +116,8 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
 
     public function reschedule(Appointment $cancelledAppointment, Appointment $replacement): Appointment
     {
-        $this->beginWriteTransaction();
+        $transaction = new WriteTransaction($this->connection);
+        $transaction->begin();
         try {
             $this->updateStatus($cancelledAppointment);
             $this->cancelReminder($cancelledAppointment->id ?? 0);
@@ -123,11 +127,11 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
             $saved = $this->insert($replacement);
             $this->emitAppointmentEvent($saved, 'appointment_rescheduled', $cancelledAppointment->id);
             $this->scheduleReminder($saved);
-            $this->commitWriteTransaction();
+            $transaction->commit();
 
             return $saved;
         } catch (Throwable $exception) {
-            $this->rollbackWriteTransaction();
+            $transaction->rollback();
             if ($exception instanceof PDOException) {
                 throw new SlotUnavailable();
             }
@@ -165,36 +169,6 @@ final readonly class PdoAppointmentRepository implements AppointmentRepository
         ]);
 
         return $statement->fetchColumn() !== false;
-    }
-
-    private function beginWriteTransaction(): void
-    {
-        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
-            $this->connection->exec('BEGIN IMMEDIATE');
-            return;
-        }
-        $this->connection->beginTransaction();
-    }
-
-    // PHP 8.3 PDO does not track SQLite transactions opened with BEGIN IMMEDIATE.
-    private function commitWriteTransaction(): void
-    {
-        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
-            $this->connection->exec('COMMIT');
-            return;
-        }
-        $this->connection->commit();
-    }
-
-    private function rollbackWriteTransaction(): void
-    {
-        if ($this->connection->getAttribute(PDO::ATTR_DRIVER_NAME) === 'sqlite') {
-            $this->connection->exec('ROLLBACK');
-            return;
-        }
-        if ($this->connection->inTransaction()) {
-            $this->connection->rollBack();
-        }
     }
 
     private function emitAppointmentEvent(Appointment $appointment, string $eventType, ?int $previousAppointmentId = null): void

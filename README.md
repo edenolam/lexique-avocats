@@ -4,7 +4,7 @@ Plateforme PHP native permettant de rechercher un avocat par spécialité et gé
 
 ## Prérequis
 
-- PHP 8.3 ou supérieur avec PDO SQLite
+- PHP 8.4.x avec PDO SQLite
 - Composer 2
 
 ## Installation
@@ -242,7 +242,7 @@ Toutes les listes acceptent `page` et `per_page`, avec un maximum de 100 éléme
 
 ## Qualité et observabilité
 
-Le workflow [Tests et qualité PHP](.github/workflows/ci.yml) s’exécute à chaque push et à chaque pull request vers `main`. Il peut aussi être lancé manuellement depuis l’onglet Actions de GitHub. Sous PHP 8.3, 8.4 et 8.5, il valide les fichiers Composer, installe les dépendances verrouillées puis exécute PHP_CodeSniffer, PHPStan et PHPUnit.
+Le workflow [Tests et qualité PHP](.github/workflows/ci.yml) s’exécute à chaque push et à chaque pull request vers `main`. Il peut aussi être lancé manuellement depuis l’onglet Actions de GitHub. Sous PHP 8.4, il valide les fichiers Composer, installe les dépendances verrouillées puis exécute PHP_CodeSniffer, PHPStan et PHPUnit.
 
 ```bash
 composer cs:check  # conformité PSR-12
