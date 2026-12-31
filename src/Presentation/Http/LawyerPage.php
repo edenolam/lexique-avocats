@@ -137,6 +137,7 @@ final class LawyerPage
             <nav aria-label="Explorer l’annuaire"><a href="/avocats/france">Tous les avocats</a> · $links</nav>
             <p class="source">$source</p>
           </main>
+          <footer><a href="/faq">FAQ</a> <a href="/cgv">Conditions et CGV</a> <a href="/confidentialite">Confidentialité et RGPD</a></footer>
         </body>
         </html>
         HTML;

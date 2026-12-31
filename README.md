@@ -1,20 +1,35 @@
 # Lexique Avocats
 
-Plateforme PHP native permettant de rechercher un avocat par spécialité et géolocalisation, consulter sa fiche et prendre rendez-vous en présentiel ou en visioconférence.
+[Site en ligne](https://lexique-avocats.edenolam.com/) · [Annuaire par ville, spécialité et barreau](https://lexique-avocats.edenolam.com/avocats/france) · [Dépôt GitHub de référence](https://github.com/edenolam/lexique-avocats)
+
+Lexique Avocats est un annuaire français développé en PHP natif. Les visiteurs peuvent rechercher un avocat par nom, ville, spécialité ou distance, explorer les résultats sur une carte et consulter les coordonnées professionnelles disponibles.
+
+Les avocats peuvent revendiquer leur fiche et gérer leurs coordonnées après validation par un administrateur. Les fiches importées du Conseil national des barreaux (CNB) ne proposent pas de réservation en ligne.
+
+L’API gère les prestations, les disponibilités et les rendez-vous des profils locaux publiés. Le parcours de réservation dans l’interface reste à compléter. Le paiement et la visioconférence utilisent des adaptateurs locaux de développement.
 
 ## Prérequis
 
-- PHP 8.4.x avec PDO SQLite
-- Composer 2
+- PHP 8.4.x en ligne de commande et sur le serveur web, avec les extensions `mbstring`, `PDO` et `pdo_sqlite`
+- Composer 2 et Git
+- Python 3 pour les tests fonctionnels et les imports, avec `curl` pour les téléchargements
 
-## Installation
+## Installation locale
+
+Depuis un nouveau dossier de travail, utiliser le dépôt de référence.
 
 ```bash
+git clone https://github.com/edenolam/lexique-avocats.git
+cd lexique-avocats
+php -v  # vérifier que PHP 8.4.x est actif
 composer install
 cp .env.example .env
+mkdir -p var/database
 composer migrate
 composer serve
 ```
+
+Dans un projet déjà installé, conserver le fichier `.env` existant. La migration crée les tables de l’application. Pour obtenir les fiches nationales en local, suivre la section [Annuaire du Conseil national des barreaux](#annuaire-du-conseil-national-des-barreaux).
 
 L'API de contrôle est ensuite disponible sur `http://localhost:8000/health`.
 
@@ -22,13 +37,19 @@ L'interface web est disponible sur `http://localhost:8000/` ou `http://localhost
 
 Le script `public/index.php` sert de contrôleur frontal : toutes les URL qui ne correspondent pas à un fichier public lui sont transmises.
 
-## Commandes
+## Bases de données
 
-```bash
-composer test
-composer migrate
-composer serve
-```
+SQLite est le moteur actif. Les fichiers de données restent hors du répertoire public et du dépôt Git.
+
+| Fichier par défaut | Rôle |
+|---|---|
+| `var/database/app.sqlite` | Comptes, profils locaux, revendications, rendez-vous et notifications |
+| `var/database/cnb.sqlite` | Fiches du CNB, géolocalisation et index de navigation |
+| `var/database/contacts.sqlite` | Coordonnées publiques rapprochées des fiches CNB |
+
+La variable `DATABASE_DSN` désigne la base applicative. Les chemins SQLite relatifs sont résolus depuis la racine du projet. La commande `composer migrate` applique les fichiers SQL de [database/migrations](database/migrations) et enregistre chaque migration réussie dans la table `migrations`. Pour faire évoluer le schéma, ajouter un fichier numéroté en conservant les migrations déjà appliquées.
+
+**PostgreSQL est en préparation.** Le [gestionnaire de migrations](src/Infrastructure/Database/MigrationRunner.php) réserve le sous-dossier `pgsql/` aux futurs scripts PostgreSQL. Avant de changer de moteur, il reste à adapter les requêtes spécifiques à SQLite, préparer le transfert des données et tester le déploiement sur un serveur PostgreSQL.
 
 ## API d'identité
 
@@ -242,14 +263,18 @@ Toutes les listes acceptent `page` et `per_page`, avec un maximum de 100 éléme
 
 ## Qualité et observabilité
 
-Le workflow [Tests et qualité PHP](.github/workflows/ci.yml) s’exécute à chaque push et à chaque pull request vers `main`. Il peut aussi être lancé manuellement depuis l’onglet Actions de GitHub. Sous PHP 8.4, il valide les fichiers Composer, installe les dépendances verrouillées puis exécute PHP_CodeSniffer, PHPStan et PHPUnit.
+Le workflow [Tests et qualité PHP](.github/workflows/ci.yml) s’exécute à chaque push et à chaque pull request vers `main`. Il peut aussi être lancé manuellement depuis l’onglet Actions de GitHub. Sous PHP 8.4, il valide les fichiers Composer, installe les dépendances verrouillées puis exécute PHP_CodeSniffer, PHPStan, PHPUnit et les tests Python.
 
 ```bash
 composer cs:check  # conformité PSR-12
 composer cs:fix    # correction automatique
 composer analyse   # PHPStan niveau 6
-composer quality   # style, analyse et tests
+composer test      # PHPUnit
+composer quality   # style, analyse et PHPUnit
+python3 -B tests/test_cnb.py -v  # imports CNB et parcours HTTP
 ```
+
+Les [tests HTTP](tests/test_http.py) démarrent un serveur PHP sur `127.0.0.1` avec des bases SQLite temporaires et des données fictives. Ils couvrent notamment les permissions, la recherche, les sitemaps, les revendications, les réservations et les paiements simulés.
 
 Chaque réponse contient `X-Request-ID`. Un identifiant sûr fourni par le client est propagé ; sinon l'application en génère un. Les requêtes et erreurs sont journalisées en JSON sur `stderr`, sans corps HTTP, mot de passe, jeton ou signature. En production, les messages d'exception sont masqués dans les logs.
 
@@ -264,21 +289,23 @@ Les dépendances vont de l'extérieur vers le domaine. Le domaine ne dépend ni 
 
 ## Déploiement Hostinger
 
-Chaque push sur `main`, y compris une fusion, déclenche la publication après réussite de toute la matrice PHP. Les pull requests et les lancements manuels exécutent uniquement les contrôles. Les déploiements sont sérialisés. Une version dépassée est refusée par le serveur.
+Chaque push sur `main`, y compris une fusion, déclenche la publication après réussite des contrôles sous PHP 8.4. Les pull requests et les lancements manuels exécutent uniquement les contrôles. Les déploiements sont sérialisés. Une version dépassée est refusée par le serveur.
 
 L’environnement GitHub `production` est limité à la branche `main`. Il contient la variable `HOSTINGER_TARGET` (utilisateur SSH et hôte) et le secret `HOSTINGER_DEPLOY_KEY`. La clé publique du serveur est épinglée dans `deploy/known_hosts`. La clé de déploiement est limitée par `restrict,command="..."` dans `authorized_keys` à l’exécution du script installé sur Hostinger. Lors d’une modification de `deploy/hostinger.sh`, contrôler et réinstaller ce script séparément dans `~/lexique-avocats/deploy.sh` avec le compte d’administration.
 
-Le serveur récupère le commit public de `main` et crée une version privée dans `~/lexique-avocats/releases/`. Chaque version réutilise le fichier `.env` et le répertoire `var/` de `~/lexique-avocats/`. Le fichier `.htaccess` de production reste géré sur le serveur. Seuls le point d’entrée PHP et le répertoire `public/assets` sont publiés dans le dossier web.
+Le serveur récupère le commit public de `main` et crée une version privée dans `~/lexique-avocats/releases/`. Chaque version réutilise le fichier `.env` et le répertoire `var/` de `~/lexique-avocats/`. Le script publie le point d’entrée PHP, les ressources de `public/assets`, les règles de routage de `public/.htaccess` et le fichier de validation Google Search Console `public/google3079ea9852159211.html`. Il vérifie la santé du site, l’accueil, le fichier Google et le sitemap.
 
-Avant les migrations, le script sauvegarde SQLite, le point d’entrée et les ressources dans `~/lexique-avocats/backups/`. En cas d’échec des contrôles HTTP, il rétablit le code et les ressources précédents. La base active reste en place pour préserver les écritures. Prévoir des migrations rétrocompatibles et examiner tout échec de migration avant de relancer. Les sauvegardes et versions restent sur le serveur. Surveiller leur taille et conserver les versions référencées par les points d’entrée de production et de secours.
+Le déploiement et l’actualisation CNB autorisent chacun jusqu’à quatre tentatives de connexion SSH avec un délai de 30 secondes par tentative. Si le dépôt devient privé, configurer au préalable un accès Git en lecture pour Hostinger.
+
+Avant les migrations, le script sauvegarde la base applicative SQLite, le point d’entrée, les ressources, le fichier Google et les règles de routage dans `~/lexique-avocats/backups/`. En cas d’échec des contrôles HTTP, il rétablit les fichiers publics précédents. La base active reste en place pour préserver les écritures. Prévoir des migrations rétrocompatibles et examiner tout échec de migration avant de relancer. Les sauvegardes et versions restent sur le serveur. Surveiller leur taille et conserver les versions référencées par les points d’entrée de production et de secours.
 
 ## Annuaire du Conseil national des barreaux
 
 Les fiches publiques proviennent de l’[annuaire des avocats de France](https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france) (CNB, Licence Ouverte 2.0). Le fichier du 15 décembre 2026 contient 81 669 lignes. Une ligne avec un nom illisible a été écartée. Aucun compte ni créneau n’est créé.
 
-Le workflow **Actualisation CNB** vérifie chaque jour à 03 h 37 UTC si le CNB a publié un nouvel export daté. On peut aussi le lancer depuis Actions sur `main`. Sur Hostinger, la commande SSH restreinte `refresh-cnb` exécute le script de la version active sous verrou. Le téléchargement est vérifié puis traité dans un répertoire privé temporaire. La publication remplace uniquement `var/database/cnb.sqlite`, avec une copie de secours `cnb.previous.sqlite`. Les fichiers utilisateurs et les secrets restent séparés.
+Le workflow [Actualisation CNB](.github/workflows/cnb.yml) vérifie chaque jour à 03 h 37 UTC si le CNB a publié un nouvel export daté. On peut aussi le lancer depuis Actions sur `main`. Sur Hostinger, la commande SSH restreinte `refresh-cnb` exécute le script de la version active sous verrou. Le téléchargement est vérifié puis traité dans un répertoire privé temporaire. La publication du nouvel export remplace `var/database/cnb.sqlite`, avec une copie de secours `cnb.previous.sqlite`. Le traitement actualise ensuite les coordonnées dans `contacts.sqlite`, même lorsque l’export CNB est inchangé. Les fichiers utilisateurs et les secrets restent séparés.
 
-Le traitement envoie les adresses professionnelles dédoublonnées au géocodeur IGN, sans les champs nom ni prénom. Une position est retenue pour une correspondance au numéro, de même code postal et de score au moins égal à 0,75. La mise à jour est bloquée si la couverture descend sous 80 %, si moins de 160 barreaux sont représentés, si le nombre de fiches sort de la plage de 95 à 115 % du précédent ou si SQLite échoue au contrôle d’intégrité. En cas d’échec, consulter le journal du workflow avant de relancer. Pour construire une base initiale, exécuter `python3 bin/build-directory.py fichier.csv AAAA-MM-JJ /tmp/cnb-nouveau.sqlite` avec le CSV original, sa date et un chemin libre.
+Le traitement envoie les adresses professionnelles dédoublonnées au géocodeur IGN, sans les champs nom ni prénom. Une position est retenue pour une correspondance au numéro, de même code postal et de score au moins égal à 0,75. La mise à jour est bloquée si la couverture descend sous 80 %, si moins de 160 barreaux sont représentés, si le nombre de fiches sort de la plage de 95 à 115 % du précédent ou si SQLite échoue au contrôle d’intégrité. En cas d’échec, consulter le journal du workflow avant de relancer. Pour construire une base initiale, exécuter `python3 bin/build-directory.py fichier.csv AAAA-MM-JJ var/database/cnb.sqlite` depuis la racine du projet, avec le CSV original et sa date. Utiliser cette commande uniquement si le fichier de destination n’existe pas.
 
 La recherche `GET /lawyers?name=dupont&city=Paris` combine les termes du nom et du prénom dans les deux sens. Les fiches CNB indiquent la source, la date et les spécialités, sans identifiant de réservation. Les profils publiés restent prioritaires. Avec `latitude`, `longitude` et `radius_km`, seules les fiches localisées sont retournées, par distance dans chaque groupe.
 
