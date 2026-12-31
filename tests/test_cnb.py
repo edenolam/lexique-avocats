@@ -48,13 +48,13 @@ class DirectoryTest(unittest.TestCase):
             source.write_text(
                 "NomBarreau;avNom;avPrenom;cbRaisonSociale;cbSiretSiren;cbAdresse1;cbAdresse2;"
                 "cbCp;cbVille;spLibelle1;spLibelle2;spLibelle3;acDateSerment;avLang\n"
-                "PARIS;TEST;Alice; Cabinet Étoile ;73282932000074;1 rue Exemple;;75001;Paris;Droit pénal;;;20200229;Français, Anglais,Français\n",
+                "PARIS;TEST;Alice; Cabinet Étoile ;73282932000074;1 rue Exemple;Bâtiment B;75001;Paris;Droit pénal;;;20200229;Français, Anglais,Français\n",
                 encoding="cp1252")
             with patch.object(builder, "geocode", return_value={}):
                 builder.build(source, "2026-12-15", target)
             db = sqlite3.connect(target)
-            self.assertEqual(db.execute("SELECT firm_name,siren FROM directory").fetchone(),
-                             ("Cabinet Étoile", "732829320"))
+            self.assertEqual(db.execute("SELECT firm_name,siren,siret,street_extra FROM directory").fetchone(),
+                             ("Cabinet Étoile", "732829320", "73282932000074", "Bâtiment B"))
             self.assertEqual(db.execute("SELECT street,oath_date,languages,latitude FROM directory").fetchone(),
                              ("1 rue Exemple", "2020-02-29", "Français, Anglais", None))
             self.assertEqual(db.execute("SELECT path FROM browse_members ORDER BY path").fetchall(),
@@ -104,9 +104,11 @@ class DirectoryTest(unittest.TestCase):
                 db = sqlite3.connect(path)
                 db.execute("CREATE TABLE directory(snapshot,bar_name,latitude)")
                 db.executemany("INSERT INTO directory VALUES(?,?,?)", [(date, i, geo) for i in range(164)])
+                db.execute("ALTER TABLE directory ADD COLUMN firm_name TEXT")
+                db.execute("ALTER TABLE directory ADD COLUMN siren TEXT")
                 if enriched:
-                    db.execute("ALTER TABLE directory ADD COLUMN firm_name TEXT")
-                    db.execute("ALTER TABLE directory ADD COLUMN siren TEXT")
+                    db.execute("ALTER TABLE directory ADD COLUMN siret TEXT")
+                    db.execute("ALTER TABLE directory ADD COLUMN street_extra TEXT")
                 db.commit()
                 db.close()
 

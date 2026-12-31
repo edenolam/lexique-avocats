@@ -68,6 +68,23 @@ final class PublicDirectoryController
         return Response::html(LawyerPage::render($row, LawyerUrl::ORIGIN . $path));
     }
 
+    public function firm(Request $request): Response
+    {
+        $siren = $request->routeParameters['siren'];
+        if (!preg_match('/^[0-9]{9}$/D', $siren)) {
+            return self::missing();
+        }
+        $db = $this->cnb();
+        if (!$db || !$db->query("SELECT 1 FROM pragma_table_info('directory') WHERE name='siren'")->fetchColumn()) {
+            return self::missing();
+        }
+        $statement = $db->prepare('SELECT * FROM directory WHERE siren = ?
+            ORDER BY city_key, postal_code, street, last_name, first_name, public_id');
+        $statement->execute([$siren]);
+        $members = $statement->fetchAll(PDO::FETCH_ASSOC);
+        return $members ? Response::html(DirectoryPage::firm($siren, $members)) : self::missing();
+    }
+
     private ?DirectoryCatalog $catalog = null;
 
     private function catalog(): DirectoryCatalog

@@ -50,6 +50,15 @@ final class LawyerPage
         $subtitle = $escape("Avocat$place");
         $barName = $escape($bar);
         $street = $escape($row['street'] ?? '');
+        $firm = '';
+        if (!empty($row['siren'])) {
+            $siren = $escape($row['siren']);
+            $label = $escape($row['firm_name'] ?: 'Voir le cabinet');
+            $firm = '<p><a class="button button-ghost" href="/cabinets/' . $siren . '">' . $label . ' →</a></p>';
+            if (!empty($row['street_extra'])) {
+                $street .= '<br>' . $escape($row['street_extra']);
+            }
+        }
         $town = $escape(trim($row['postal_code'] . ' ' . $city));
         $field = static function (string $label, ?string $value) use ($escape): string {
             return $value ? '<div><dt>' . $label . '</dt><dd>' . $escape($value) . '</dd></div>' : '';
@@ -122,7 +131,7 @@ final class LawyerPage
               </header>
               <div class="columns">
                 <section><h2>Parcours professionnel</h2>$bio<dl>$fields</dl></section>
-                <aside><h2>Cabinet</h2><address>$street<br>$town</address>$map$panel</aside>
+                <aside><h2>Cabinet</h2>$firm<address>$street<br>$town</address>$map$panel</aside>
               </div>
             </article>
             <nav aria-label="Explorer l’annuaire"><a href="/avocats/france">Tous les avocats</a> · $links</nav>

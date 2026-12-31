@@ -142,6 +142,51 @@ class HttpTest(unittest.TestCase):
                             45.75 if i < 21 else 45.85 if i == 21 else None, 4.85 if i < 22 else None))
         subprocess.run(["php", str(ROOT / "bin/index-directory.php"), str(self.directory)], check=True)
 
+    def test_firm_members_and_offices(self):
+        self.seed_directory()
+        path = "/cabinets/732829320"
+        self.request(path, status=404)  # Previous directory without firm columns.
+        db = sqlite3.connect(self.directory)
+        self.addCleanup(db.close)
+        with db:
+            for field in ("firm_name", "siren", "siret", "street_extra"):
+                db.execute("ALTER TABLE directory ADD COLUMN " + field + " TEXT")
+            db.execute("UPDATE directory SET firm_name='Cabinet <Test> & Associés'")
+            db.execute("UPDATE directory SET siren='732829320' WHERE rowid<=5")
+            db.execute("UPDATE directory SET street='  1 RUE   EXEMPLE ' WHERE rowid=2")
+            db.execute("UPDATE directory SET street_extra='Bâtiment B' WHERE rowid=3")
+            db.execute("UPDATE directory SET street='2 rue Exemple' WHERE rowid=4")
+            db.execute("UPDATE directory SET street='' WHERE rowid=5")
+            db.execute("UPDATE directory SET siren='012345674' WHERE rowid=6")
+        page = self.request(path)
+        self.assertIn('Cabinet &lt;Test&gt; &amp; Associés', page)
+        self.assertIn(f'rel="canonical" href="{ORIGIN}{path}"', page)
+        self.assertEqual(page.count('<section id="lieu-'), 4)
+        self.assertIn('href="#lieu-1"', page)
+        self.assertIn('Bâtiment B', page)
+        self.assertIn('Établissement à préciser', page)
+        self.assertEqual(page.count('<li>'), 5)
+        self.assertNotIn('Test05', page)
+        self.assertNotIn('Test06', page)
+        self.assertIn('Test05', self.request('/cabinets/012345674'))
+        for i in range(7):
+            profile = f"/avocats/emilie-test{i:02}-lyon-c{i:016x}"
+            self.assertEqual(profile in page, i < 5)
+            self.assertEqual(path in self.request(profile), i < 5)
+        for suffix in ('73282932', '7328293200', '73282932x', '999999999'):
+            self.request('/cabinets/' + suffix, status=404)
+        with db:
+            db.execute("UPDATE directory SET siret='73282932000074' WHERE rowid=1")
+        self.assertIn('Test01', self.request(path).split('SIRET 73282932000074</h2>')[1].split('</section>')[0])
+        with db:
+            db.execute("UPDATE directory SET street_extra=NULL,siret='73282932000017' WHERE rowid=3")
+        page = self.request(path)
+        self.assertEqual(page.count('<h2>Établissement · SIRET'), 2)
+        self.assertIn('Test01', page.split('Établissement à préciser</h2>')[1].split('</section>')[0])
+        with db:
+            db.execute("DELETE FROM directory WHERE siren='732829320'")
+        self.request(path, status=404)
+
     def test_search_and_map_across_pages(self):
         self.seed_directory()
         first = self.request("/lawyers?city=lyon")["lawyers"]

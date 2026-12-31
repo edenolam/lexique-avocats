@@ -160,6 +160,7 @@ $webApplication = static fn (Request $request) => Response::html(
 );
 $router->get('/', $webApplication);
 $router->get('/app', $webApplication);
+$router->get('/cabinets/{siren}', [$publicDirectory, 'firm']);
 $router->get("/barreaux", [$publicDirectory, "browse"]);
 $router->get("/barreaux/{bar}", [$publicDirectory, "browse"]);
 $router->get("/avocats/{city}/{specialty}", [$publicDirectory, "browse"]);
