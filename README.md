@@ -316,3 +316,15 @@ La requête Overpass télécharge les cabinets français identifiés par `office
 4. Traiter les signalements dans la même interface. « Masquer » bloque toutes les coordonnées, y compris lors des imports ultérieurs, jusqu’au rétablissement manuel. Les demandes sont consultées dans l’interface, sans notification par e-mail.
 
 La revendication ne crée pas de deuxième fiche et n’active pas de créneau de rendez-vous.
+
+### Coordonnées professionnelles des établissements
+
+La migration `012_firm_contacts.sql` est appliquée par `php bin/migrate.php`. L’actualisation CNB existante reconstruit aussi les propositions de cabinets, même quand l’export national reste inchangé. Pour actualiser localement uniquement les coordonnées, lancer `python3 -B bin/contacts.py var/database` après la migration et l’import CNB. Le flux OpenStreetMap est téléchargé sans transmettre les fiches des avocats.
+
+Dans **Mon espace → Ouvrir l’administration → Coordonnées des cabinets**, consulter le lieu, le SIREN, les coordonnées proposées et la source. Vérifier indépendamment le rattachement au lieu, l’usage collectif de chaque coordonnée, les droits de réutilisation et les obligations d’information avant de publier. Documenter ces vérifications dans le registre du responsable de traitement. En cas de doute, refuser la proposition. Aucun courriel n’est envoyé automatiquement.
+
+- **Publier** autorise la version vérifiée sur le lieu concerné pendant 180 jours au maximum. Un changement des coordonnées ou de la source impose une nouvelle décision. Un relevé OpenStreetMap vieux de plus de 30 jours est écarté.
+- **Refuser** ou **Retirer** écarte la proposition correspondante. **Bloquer** suspend les publications pour le même SIREN et lieu, même si les coordonnées changent. **Remettre en attente** lève le blocage sans publier.
+- Traiter les oppositions reçues sur `contact@edenolam.com` en vérifiant aussi les éventuelles autres adresses, les fiches individuelles et les changements de SIRET. Le blocage porte sur le lieu identifié. Les revendications individuelles restent gérées séparément.
+
+Les durées de visibilité sont des paramètres techniques. Elles ne déclenchent pas une suppression physique des sauvegardes ni du registre des décisions.

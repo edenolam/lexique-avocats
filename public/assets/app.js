@@ -181,6 +181,12 @@ async function listClaims() {
     const { claims, reports, hidden } = await api('/admin/claims');
     if (state.user?.role !== 'admin') return;
     box.textContent = 'Revendications · ' + claims.length;
+    const firms = document.createElement('details');
+    const summary = document.createElement('summary');
+    summary.textContent = 'Coordonnées des cabinets';
+    firms.append(summary);
+    firms.ontoggle = () => { if (firms.open) loadFirmContacts(firms); };
+    box.append(firms);
     for (const profile of new Set([...reports.map(item => item.profile), ...hidden])) {
       const row = document.createElement('p');
       const link = document.createElement('a');
@@ -241,4 +247,67 @@ async function listClaims() {
       box.append(row);
     }
   } catch (error) { box.textContent = error.message; }
+}
+
+async function loadFirmContacts(panel, selected = 'pending') {
+  const view = document.createElement('div');
+  panel.replaceChildren(panel.querySelector('summary'), view);
+  view.textContent = 'Chargement…';
+  try {
+    const { proposals } = await api('/admin/firm-contacts');
+    if (state.user?.role !== 'admin' || !panel.isConnected) return;
+    const labels = { pending: 'À vérifier', approved: 'Validées', rejected: 'Refusées', blocked: 'Bloquées' };
+    const filter = document.createElement('select');
+    filter.setAttribute('aria-label', 'État des coordonnées');
+    for (const [status, label] of Object.entries(labels)) {
+      filter.add(new Option(label + ' (' + proposals.filter(p => p.status === status).length + ')', status));
+    }
+    filter.value = selected;
+    const list = document.createElement('div');
+    view.replaceChildren(filter, list);
+    filter.onchange = () => {
+      list.replaceChildren();
+      for (const item of proposals.filter(p => p.status === filter.value)) {
+        const card = document.createElement('article');
+        const link = (href, label) => {
+          const a = document.createElement('a');
+          a.href = href;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          a.textContent = label + ' ↗';
+          a.className = 'button button-ghost';
+          return a;
+        };
+        const title = document.createElement('h3');
+        title.textContent = item.name || 'Cabinet';
+        const info = document.createElement('p');
+        info.textContent = [item.address, item.phone, item.email, item.website].filter(Boolean).join(' · ');
+        card.append(title, info, link('/cabinets/' + item.siren, 'SIREN ' + item.siren),
+          link(item.source, 'OpenStreetMap · ' + item.checked));
+        const actions = item.status === 'blocked' ? { restore: 'Remettre en attente' } :
+          { approved: 'Publier', rejected: item.status === 'approved' ? 'Retirer' : 'Refuser', blocked: 'Bloquer' };
+        for (const [action, label] of Object.entries(actions)) {
+          if (action === item.status) continue;
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.className = 'button button-ghost';
+          button.textContent = label;
+          button.onclick = async () => {
+            const publish = action === 'approved';
+            if (!confirm(publish
+              ? 'Je confirme avoir vérifié par un canal indépendant le lieu et toutes les coordonnées du cabinet, leur usage collectif, la base légale, l’information des personnes concernées et l’absence d’opposition. Publier pour 180 jours maximum ?'
+              : label + ' les coordonnées de ce lieu ?')) return;
+            button.disabled = true;
+            try {
+              await api('/admin/firm-contacts/' + item.proposal, {method: 'POST', body: {action, verified: publish}});
+              await loadFirmContacts(panel, filter.value);
+            } catch (error) { alert(error.message); button.disabled = false; }
+          };
+          card.append(button);
+        }
+        list.append(card);
+      }
+    };
+    filter.onchange();
+  } catch (error) { view.textContent = error.message; }
 }

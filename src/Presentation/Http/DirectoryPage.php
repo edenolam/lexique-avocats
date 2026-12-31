@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
-use App\Application\Lawyer\FirmOffices;
 use App\Infrastructure\Lawyer\Persistence\DirectoryCatalog;
 
 final class DirectoryPage
@@ -114,10 +113,13 @@ final class DirectoryPage
         return self::layout($heading, $canonical, $crumbs, $body);
     }
 
-    /** @param list<array<string,mixed>> $members */
-    public static function firm(string $siren, array $members): string
+    /**
+     * @param list<array<string,mixed>> $members
+     * @param array<string,list<array<string,mixed>>> $groups
+     * @param array<string,array<string,string>> $contacts
+     */
+    public static function firm(string $siren, array $members, array $groups, array $contacts): string
     {
-        $groups = FirmOffices::group($members);
         $names = array_unique(array_filter(array_column($members, 'firm_name')));
         $heading = count($names) === 1 ? htmlspecialchars(reset($names)) : "Cabinet · SIREN $siren";
         $crumbs = self::link('/', 'Accueil') . ' / ' . self::link(DirectoryLinks::HOME, 'Annuaire') . ' / Cabinet';
@@ -156,8 +158,16 @@ final class DirectoryPage
             };
             $id = 'lieu-' . ++$number;
             $navigation .= self::link('#' . $id, $label . ' (' . count($rows) . ')');
+            $contact = isset($contacts[$key]) ? '<nav aria-label="Coordonnées du cabinet">'
+                . ContactPanel::links($contacts[$key])
+                . '<p><a href="mailto:contact@edenolam.com?subject=Rectification%20cabinet%20' . $siren
+                . '">Rectifier ou retirer les coordonnées</a></p>'
+                . '<details><summary>Vos droits</summary><p>Nous rapprochons les données publiques du CNB et '
+                . 'd’OpenStreetMap pour faciliter le contact avec ce cabinet. Les coordonnées sont vérifiées par un '
+                . 'administrateur avant publication, pour 180 jours maximum. Pour demander un accès, une correction '
+                . 'ou un retrait sans compte, écrivez à contact@edenolam.com en indiquant le lieu concerné.</p></details></nav>' : '';
             $sections .= '<section id="' . $id . '"><h2>' . htmlspecialchars($label)
-                . '</h2><ul class="members">' . $links . '</ul></section>';
+                . '</h2>' . $contact . '<ul class="members">' . $links . '</ul></section>';
         }
         if ($number > 1) {
             $body .= '<nav class="groups" aria-label="Lieux d’exercice">' . $navigation . '</nav>';

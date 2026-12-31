@@ -7,7 +7,7 @@ namespace App\Presentation\Http;
 final class ContactPanel
 {
     /** @param array<string,string> $data */
-    public static function render(string $id, array $data): string
+    public static function links(array $data): string
     {
         $phone = htmlspecialchars($data['phone'] ?? '');
         $email = htmlspecialchars($data['email'] ?? '');
@@ -31,6 +31,16 @@ final class ContactPanel
                 : 'Coordonnées renseignées par l’avocat';
             $links .= '<small>' . $source . ' · ' . htmlspecialchars($data['checked']) . '</small>';
         }
+        return $links;
+    }
+
+    /** @param array<string,string> $data */
+    public static function render(string $id, array $data): string
+    {
+        $phone = htmlspecialchars($data['phone'] ?? '');
+        $email = htmlspecialchars($data['email'] ?? '');
+        $website = htmlspecialchars($data['website'] ?? '');
+        $links = self::links($data);
         if ($links) {
             $links .= '<p><button id="report-contact" type="button" class="button button-ghost">'
                 . 'Signaler ou demander le retrait des coordonnées</button></p><p id="report-result" role="status"></p>';

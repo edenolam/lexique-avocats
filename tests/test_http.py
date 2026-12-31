@@ -187,6 +187,107 @@ class HttpTest(unittest.TestCase):
             db.execute("DELETE FROM directory WHERE siren='732829320'")
         self.request(path, status=404)
 
+    def test_firm_contacts_review_and_refresh(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("contacts", ROOT / "bin/contacts.py")
+        contacts = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(contacts)
+        self.seed_directory()
+        db = sqlite3.connect(self.directory)
+        self.addCleanup(db.close)
+        with db:
+            for field in ("firm_name", "siren", "siret", "street_extra"):
+                db.execute("ALTER TABLE directory ADD COLUMN " + field + " TEXT")
+            db.execute("UPDATE directory SET siren='732829320',firm_name='Cabinet Exemple' WHERE rowid<=3")
+            db.execute("UPDATE directory SET street='2 rue Exemple' WHERE rowid=3")
+        admin = '/admin/firm-contacts'
+        firm = '/cabinets/732829320'
+        tags = {"office": "lawyer", "name": "Cabinet Exemple", "addr:housenumber": "1",
+                "addr:street": "rue Exemple", "addr:postcode": "69001", "addr:city": "Lyon",
+                "phone": "+33 (0)4 12 34 56 78", "contact:email": "contact@example.org",
+                "website": "https://example.org"}
+        item = {"type": "node", "id": 55, "tags": tags}
+
+        def refresh(days=0, items=None):
+            stamp = (date.today() - timedelta(days=days)).isoformat() + "T12:00:00Z"
+            contacts.update(self.directory.parent, {"osm3s": {"timestamp_osm_base": stamp},
+                                                     "elements": items or [item]})
+
+        def proposals():
+            return self.request(admin)["proposals"]
+
+        refresh()
+        self.assertNotIn("contact@example.org", self.request(firm))
+        self.request(admin, status=403)
+        self.login()
+        self.request(admin, status=403)
+        self.request(admin + '/fake', {"action": "approved", "verified": True}, 403)
+        self.login_admin()
+        pending, = proposals()
+        self.assertEqual(pending["status"], "pending")
+        endpoint = admin + '/' + pending["proposal"]
+        approval = {"action": "approved", "verified": True}
+        self.request(endpoint, approval, 403, csrf=False)
+        self.request(endpoint, {"action": "approved"}, 422)
+        self.request(endpoint, {"action": "rejected"})
+        refresh()
+        self.assertEqual(proposals()[0]["status"], "rejected")
+        self.request(endpoint, approval)
+        refresh()
+        html = self.request(firm)
+        self.assertEqual(html.count("mailto:contact@example.org"), 1)
+        self.assertIn("tel:+33412345678", html)
+        self.assertIn('href="https://example.org"', html)
+        self.assertIn("openstreetmap.org/node/55", html)
+        self.assertNotIn("contact@example.org", html.split('id="lieu-2"')[1])
+        self.assertNotIn("contact@example.org", self.request("/avocats/emilie-test00-lyon-c0000000000000000"))
+        with self.db:
+            self.db.execute("UPDATE firm_contact_reviews SET reviewed_at=datetime('now','-181 days')")
+        self.assertNotIn("contact@example.org", self.request(firm))
+        self.request(endpoint, approval)
+        tags["contact:email"] = "accueil@example.org"
+        refresh()
+        self.assertEqual(proposals()[0]["status"], "pending")
+        self.assertNotIn("accueil@example.org", self.request(firm))
+        self.request(endpoint, approval, 409)
+        self.request(admin + '/' + proposals()[0]["proposal"], {"action": "blocked"})
+        tags["contact:email"] = "contact@example.org"
+        refresh()
+        self.assertEqual(proposals()[0]["status"], "blocked")
+        self.request(endpoint, approval, 409)
+        self.request(endpoint, {"action": "restore"})
+        self.assertEqual(proposals()[0]["status"], "pending")
+        self.request(endpoint, approval)
+        refresh(days=31)
+        self.assertFalse(proposals())
+        self.assertNotIn("contact@example.org", self.request(firm))
+        refresh(items=[item, dict(item, id=56)])
+        self.assertFalse(proposals())
+        tags.update({"contact:email": "alice@example.org", "phone": "0612345678", "website": "javascript:alert(1)"})
+        refresh()
+        self.assertFalse(proposals())
+        tags["phone"] = "0412345678"
+        tags["ref:FR:SIREN"] = "012345674"
+        refresh()
+        self.assertFalse(proposals())
+        del tags["ref:FR:SIREN"]
+        refresh()
+        self.assertEqual(proposals()[0]["email"], "")
+        with db:
+            db.execute("UPDATE directory SET siren='012345674' WHERE rowid=2")
+        refresh()
+        self.assertFalse(proposals())  # Two different firms at the same address.
+        with db:
+            db.execute("UPDATE directory SET siren=NULL WHERE rowid=2")
+            db.execute("UPDATE directory SET firm_name='Émilie Test00' WHERE rowid=1")
+        tags["name"] = "Émilie Test00"
+        refresh()
+        self.assertEqual(len(proposals()), 1)
+        self.assertNotIn("0412345678", self.request("/avocats/emilie-test00-lyon-c0000000000000000"))
+        with db:
+            db.execute("UPDATE directory SET street='5 rue Nouvelle'")
+        self.assertFalse(proposals())
+
     def test_search_and_map_across_pages(self):
         self.seed_directory()
         first = self.request("/lawyers?city=lyon")["lawyers"]
