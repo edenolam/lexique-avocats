@@ -33,6 +33,10 @@ def latest(metadata):
     return date, files[date]
 
 
+def has_firm_columns(db):
+    return {"firm_name", "siren"}.issubset(row[1] for row in db.execute("PRAGMA table_info(directory)"))
+
+
 def refresh(directory):
     live = directory / "cnb.sqlite"
     if not live.is_file():
@@ -40,8 +44,9 @@ def refresh(directory):
     date, item = latest(json.loads(download("https://www.data.gouv.fr/api/1/datasets/" + DATASET + "/")))
     db = sqlite3.connect(str(live))
     previous, count = db.execute("SELECT max(snapshot),count(*) FROM directory").fetchone()
+    enriched = has_firm_columns(db)
     db.close()
-    if date <= previous:
+    if date < previous or (date == previous and enriched):
         print("Annuaire déjà à jour :", previous)
         return
     with tempfile.TemporaryDirectory(dir=str(directory)) as folder:
@@ -57,7 +62,7 @@ def refresh(directory):
                                str(source), date, str(candidate), str(live)])
         db = sqlite3.connect(str(candidate))
         n, bars, geo = db.execute("SELECT count(*), count(DISTINCT bar_name), count(latitude) FROM directory").fetchone()
-        if (not 0.95 * count <= n <= 1.15 * count or bars < 160 or geo < n * 0.80
+        if (not has_firm_columns(db) or not 0.95 * count <= n <= 1.15 * count or bars < 160 or geo < n * 0.80
                 or db.execute("PRAGMA integrity_check").fetchone()[0] != "ok"):
             raise ValueError("Contrôles CNB échoués, ancienne version conservée")
         db.close()

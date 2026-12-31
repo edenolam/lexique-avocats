@@ -17,6 +17,22 @@ def normalize(value):
     return " ".join(re.sub("[^A-Z0-9]+", " ", text.encode("ascii", "ignore").decode()).split())
 
 
+def cabinet_siren(value):
+    """Preserve leading zeroes and extract the SIREN from a valid SIRET."""
+    digits = "".join(value.split())
+    if not re.fullmatch(r"[0-9]{9}(?:[0-9]{5})?", digits) or digits[:9] == "000000000":
+        return None
+
+    def valid(number):
+        total = 0
+        for position, digit in enumerate(reversed(number)):
+            amount = int(digit) * (2 if position % 2 else 1)
+            total += amount - 9 if amount > 9 else amount
+        return total % 10 == 0
+
+    return digits[:9] if valid(digits[:9]) and valid(digits) else None
+
+
 def geocode(addresses):
     result = {}
     for start in range(0, len(addresses), 2000):
@@ -79,8 +95,8 @@ def build(source, date, output, previous=None):
     with open(source, encoding="cp1252", errors="replace", newline="") as stream:
         reader = csv.reader(stream, delimiter=";")
         header = next(reader)
-        if header[:3] + [header[5]] + header[7:14] != [
-            "NomBarreau", "avNom", "avPrenom", "cbAdresse1", "cbCp", "cbVille",
+        if header[:6] + header[7:14] != [
+            "NomBarreau", "avNom", "avPrenom", "cbRaisonSociale", "cbSiretSiren", "cbAdresse1", "cbCp", "cbVille",
             "spLibelle1", "spLibelle2", "spLibelle3", "acDateSerment", "avLang"
         ]:
             raise ValueError("Format CNB inconnu")
@@ -99,9 +115,11 @@ def build(source, date, output, previous=None):
             except ValueError:
                 oath = None
             languages = ", ".join(dict.fromkeys(v.strip() for v in row[13].split(",") if v.strip()))
+            firm = row[3].strip()
             records.append((address, (bar, last, first, postal, city, key,
                             "|".join(filter(None, specialties)), date, normalize(first + " " + last),
-                            row[5].strip(), oath, languages)))
+                            row[5].strip(), oath, languages,
+                            None if "�" in firm else firm or None, cabinet_siren(row[4]))))
     addresses = sorted({a for a, _ in records if all(a) and re.fullmatch("[0-9]{5}", a[1])})
     coords = geocode(addresses)
     pathlib.Path(output).touch(mode=0o600, exist_ok=False)
@@ -109,8 +127,8 @@ def build(source, date, output, previous=None):
     db.execute("""CREATE TABLE directory (
         bar_name TEXT, last_name TEXT, first_name TEXT, postal_code TEXT,
         city TEXT, city_key TEXT, specialties TEXT, snapshot TEXT, name_key TEXT,
-        street TEXT, oath_date TEXT, languages TEXT, latitude REAL, longitude REAL)""")
-    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        street TEXT, oath_date TEXT, languages TEXT, firm_name TEXT, siren TEXT, latitude REAL, longitude REAL)""")
+    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (data + coords.get(address, (None, None)) for address, data in records))
     db.execute("CREATE INDEX names ON directory(last_name,first_name)")
     db.execute("CREATE INDEX cities ON directory(city_key,last_name,first_name)")
