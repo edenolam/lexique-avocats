@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Presentation\Http;
 
+use App\Application\Lawyer\FirmOffices;
 use App\Infrastructure\Lawyer\Persistence\DirectoryCatalog;
 
 final class DirectoryPage
@@ -110,6 +111,65 @@ final class DirectoryPage
         }
         $heading = htmlspecialchars($title . ($page > 1 ? " – Page $page" : ''));
         $canonical = LawyerUrl::ORIGIN . DirectoryLinks::page($path, $page);
+        return self::layout($heading, $canonical, $crumbs, $body);
+    }
+
+    /** @param list<array<string,mixed>> $members */
+    public static function firm(string $siren, array $members): string
+    {
+        $groups = FirmOffices::group($members);
+        $names = array_unique(array_filter(array_column($members, 'firm_name')));
+        $heading = count($names) === 1 ? htmlspecialchars(reset($names)) : "Cabinet · SIREN $siren";
+        $crumbs = self::link('/', 'Accueil') . ' / ' . self::link(DirectoryLinks::HOME, 'Annuaire') . ' / Cabinet';
+        $body = '<p class="eyebrow">SIREN ' . $siren . ' · ' . count($members)
+            . (count($members) > 1 ? ' avocats' : ' avocat') . '</p>';
+        $body .= '<p>Les avocats sont regroupés par établissement lorsque le SIRET est connu, '
+            . 'sinon par adresse d’exercice déclarée.</p>';
+        $sections = '';
+        $navigation = '';
+        $number = 0;
+        foreach ($groups as $key => $rows) {
+            $site = str_starts_with($key, 'siret:');
+            $first = $rows[0];
+            $links = '';
+            foreach ($rows as $row) {
+                $town = trim($row['postal_code'] . ' ' . $row['city']);
+                $address = implode(', ', array_filter([$row['street'], $row['street_extra'] ?? '', $town]));
+
+                $url = LawyerUrl::path($row['first_name'], $row['last_name'], $row['city'], 'c' . $row['public_id']);
+                $name = 'Me ' . $row['first_name'] . ' ' . $row['last_name'];
+                $details = ['Barreau de ' . $row['bar_name']];
+                if (count($names) > 1 && $row['firm_name']) {
+                    $details[] = $row['firm_name'];
+                }
+                if ($site || $key === 'unknown') {
+                    $details[] = $address;
+                }
+                $links .= '<li>' . self::link($url, $name) . '<small>'
+                    . htmlspecialchars(implode(' · ', array_filter($details))) . '</small></li>';
+            }
+            $label = match (true) {
+                $site => 'Établissement · SIRET ' . substr($key, 6),
+                $key === 'unknown' => 'Établissement à préciser',
+                default => implode(', ', array_filter([$first['street'], $first['street_extra'] ?? '',
+                    trim($first['postal_code'] . ' ' . $first['city'])])),
+            };
+            $id = 'lieu-' . ++$number;
+            $navigation .= self::link('#' . $id, $label . ' (' . count($rows) . ')');
+            $sections .= '<section id="' . $id . '"><h2>' . htmlspecialchars($label)
+                . '</h2><ul class="members">' . $links . '</ul></section>';
+        }
+        if ($number > 1) {
+            $body .= '<nav class="groups" aria-label="Lieux d’exercice">' . $navigation . '</nav>';
+        }
+        $body .= $sections;
+        $body .= '<p>Source · ' . self::link('https://www.data.gouv.fr/datasets/annuaire-des-avocats-de-france', 'CNB')
+            . ' · Export du ' . htmlspecialchars($members[0]['snapshot']) . ' · Licence Ouverte 2.0</p>';
+        return self::layout($heading, LawyerUrl::ORIGIN . '/cabinets/' . $siren, $crumbs, $body);
+    }
+
+    private static function layout(string $heading, string $canonical, string $crumbs, string $body): string
+    {
         return <<<HTML
         <!doctype html>
         <html lang="fr"><head>

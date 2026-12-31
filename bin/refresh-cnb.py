@@ -34,7 +34,7 @@ def latest(metadata):
 
 
 def has_firm_columns(db):
-    return {"firm_name", "siren"}.issubset(row[1] for row in db.execute("PRAGMA table_info(directory)"))
+    return {"firm_name", "siren", "siret", "street_extra"}.issubset(row[1] for row in db.execute("PRAGMA table_info(directory)"))
 
 
 def refresh(directory):

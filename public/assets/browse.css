@@ -11,3 +11,4 @@ h2 { font: 32px Georgia, serif; margin: 44px 0 18px; color: var(--green) }
 .pagination > * { min-width: 42px; padding: 9px; text-align: center; background: white; border-radius: 10px; text-decoration: none }
 .pagination strong, .pagination a:hover { background: var(--green); color: white }
 @media(max-width:480px) { .site-header { padding-inline: 12px } .site-header .button { padding-inline: 10px } }
+section[id^="lieu-"] { scroll-margin-top: 100px }

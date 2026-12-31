@@ -95,8 +95,8 @@ def build(source, date, output, previous=None):
     with open(source, encoding="cp1252", errors="replace", newline="") as stream:
         reader = csv.reader(stream, delimiter=";")
         header = next(reader)
-        if header[:6] + header[7:14] != [
-            "NomBarreau", "avNom", "avPrenom", "cbRaisonSociale", "cbSiretSiren", "cbAdresse1", "cbCp", "cbVille",
+        if header[:14] != [
+            "NomBarreau", "avNom", "avPrenom", "cbRaisonSociale", "cbSiretSiren", "cbAdresse1", "cbAdresse2", "cbCp", "cbVille",
             "spLibelle1", "spLibelle2", "spLibelle3", "acDateSerment", "avLang"
         ]:
             raise ValueError("Format CNB inconnu")
@@ -116,10 +116,13 @@ def build(source, date, output, previous=None):
                 oath = None
             languages = ", ".join(dict.fromkeys(v.strip() for v in row[13].split(",") if v.strip()))
             firm = row[3].strip()
+            identifier = "".join(row[4].split())
+            siren = cabinet_siren(identifier)
+            siret = identifier if siren and len(identifier) == 14 else None
             records.append((address, (bar, last, first, postal, city, key,
                             "|".join(filter(None, specialties)), date, normalize(first + " " + last),
                             row[5].strip(), oath, languages,
-                            None if "�" in firm else firm or None, cabinet_siren(row[4]))))
+                            None if "�" in firm else firm or None, siren, siret, row[6].strip())))
     addresses = sorted({a for a, _ in records if all(a) and re.fullmatch("[0-9]{5}", a[1])})
     coords = geocode(addresses)
     pathlib.Path(output).touch(mode=0o600, exist_ok=False)
@@ -127,9 +130,11 @@ def build(source, date, output, previous=None):
     db.execute("""CREATE TABLE directory (
         bar_name TEXT, last_name TEXT, first_name TEXT, postal_code TEXT,
         city TEXT, city_key TEXT, specialties TEXT, snapshot TEXT, name_key TEXT,
-        street TEXT, oath_date TEXT, languages TEXT, firm_name TEXT, siren TEXT, latitude REAL, longitude REAL)""")
-    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        street TEXT, oath_date TEXT, languages TEXT, firm_name TEXT, siren TEXT,
+        siret TEXT, street_extra TEXT, latitude REAL, longitude REAL)""")
+    db.executemany("INSERT INTO directory VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                    (data + coords.get(address, (None, None)) for address, data in records))
+    db.execute("CREATE INDEX firm_members ON directory(siren) WHERE siren IS NOT NULL")
     db.execute("CREATE INDEX names ON directory(last_name,first_name)")
     db.execute("CREATE INDEX cities ON directory(city_key,last_name,first_name)")
     db.execute("CREATE INDEX geo ON directory(latitude,longitude)")
