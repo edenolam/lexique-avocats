@@ -61,6 +61,62 @@ def matches(db, items):
                "https://www.openstreetmap.org/{}/{}".format(kind, ident), *fields)
 
 
+def firm_matches(db, items):
+    """Match only at a complete street address, never by geographic proximity."""
+    columns = {r[1] for r in db.execute("PRAGMA table_info(directory)")}
+    if not {"siren", "siret", "street_extra", "firm_name"} <= columns:
+        return
+    by_address = collections.defaultdict(list)
+    for item in items:
+        tags = item["tags"]
+        if item["type"] not in ("node", "way", "relation") or tags.get("office") != "lawyer":
+            continue
+        number = tags.get("addr:housenumber")
+        street = tags.get("addr:street")
+        if number and street and tags.get("addr:postcode"):
+            by_address[(tags["addr:postcode"], key(number + " " + street))].append(item)
+    db.row_factory = sqlite3.Row
+    found = collections.defaultdict(dict)
+    for r in db.execute("SELECT * FROM directory WHERE siren IS NOT NULL ORDER BY public_id"):
+        if not r["city_key"] or not re.fullmatch("[0-9]{5}", r["postal_code"] or ""):
+            continue
+        address = (r["postal_code"], key(r["street"]))
+        for item in by_address.get(address, ()):
+            tags = item["tags"]
+            company = tags.get("ref:FR:SIREN", "").replace(" ", "")
+            site = tags.get("ref:FR:SIRET", "").replace(" ", "")
+            if (company and company != r["siren"]) or (site and site != r["siret"]):
+                continue
+            if tags.get("addr:city") and key(tags["addr:city"]) != r["city_key"]:
+                continue
+            name = key(r["firm_name"] or "")
+            if not (company or site) and (not name or name in ("AVOCAT", "AVOCATS", "CABINET")
+                                          or name != key(tags.get("name", ""))):
+                continue
+            office = (r["siren"], r["siret"], address, r["city_key"], key(r["street_extra"] or ""))
+            found[(item["type"], int(item["id"]))][office] = (r, tags)
+    totals = collections.Counter(office for offices in found.values() for office in offices)
+    for (kind, ident), offices in found.items():
+        if len(offices) != 1:
+            continue
+        office, (r, tags) = next(iter(offices.items()))
+        if totals[office] != 1:
+            continue
+        phone, email, website = [tags.get("contact:" + k) or tags.get(k, "") for k in ("phone", "email", "website")]
+        # Keep switchboards and role accounts only. No personal mobiles or guessed addresses.
+        phone = re.sub(r"[ .-]|\(0\)", "", phone)
+        if not re.fullmatch(r"(?:0|\+33)[1-59][0-9]{8}", phone):
+            phone = ""
+        if not re.fullmatch(r"(contact|accueil|secretariat|cabinet|info|office|standard|bonjour)@[^@\s]+", email, re.I):
+            email = ""
+        if not re.fullmatch(r"https?://[a-z0-9.-]+/?", website, re.I):
+            website = ""
+        if phone or email or website:
+            yield (r["siren"], r["public_id"], r["snapshot"], r["street"], r["postal_code"], r["city_key"],
+                   r["street_extra"], r["siret"], r["firm_name"],
+                   "https://www.openstreetmap.org/{}/{}".format(kind, ident), phone, email, website)
+
+
 def update(folder, data):
     if data.get("remark") or not data["elements"]:
         raise ValueError("Réponse Overpass incomplète")
@@ -75,8 +131,16 @@ def update(folder, data):
                        "source,phone,email,website,checked)")
             db.executemany("INSERT INTO contacts VALUES(?,?,?,?,?,?,?,?,?)",
                            (row + (date.date().isoformat(),) for row in matches(source, data["elements"])))
+            db.execute("""CREATE TABLE firm_candidates(siren TEXT, profile TEXT PRIMARY KEY, snapshot,
+                       street, postal_code, city_key, street_extra, siret, firm_name, source, phone, email, website, checked)""")
+            db.execute("CREATE INDEX candidate_firms ON firm_candidates(siren)")
+            db.executemany("INSERT INTO firm_candidates VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                           (row + (date.date().isoformat(),) for row in firm_matches(source, data["elements"])))
+            # A proposal must never bypass moderation via the automatic profile feed.
+            db.execute("DELETE FROM contacts WHERE source IN (SELECT source FROM firm_candidates)")
             db.commit()
-            print("Fiches rapprochées :", db.total_changes)
+            print("Fiches et propositions de cabinets :", db.execute(
+                "SELECT (SELECT count(*) FROM contacts), count(*) FROM firm_candidates").fetchone())
         finally:
             source.close()
             db.close()

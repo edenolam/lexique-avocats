@@ -6,6 +6,7 @@ namespace App\Infrastructure\Http\Controller;
 
 use App\Application\Identity\CurrentUser\GetCurrentUser;
 use App\Domain\Identity\Role;
+use App\Infrastructure\Lawyer\Persistence\FirmContacts;
 use App\Infrastructure\Lawyer\Persistence\ProfessionalContacts;
 use App\Presentation\Http\LawyerUrl;
 use App\Presentation\Http\Request;
@@ -83,6 +84,33 @@ final readonly class ClaimController
         $stmt = $this->app->prepare('INSERT OR IGNORE INTO directory_contact_reports(profile) VALUES(?)');
         $stmt->execute([$profile]);
         return Response::json(['reported' => true]);
+    }
+
+    public function firmContacts(Request $request): Response
+    {
+        $admin = $this->current->execute();
+        if ($admin?->role !== Role::Admin || !$admin->id) {
+            return Response::json(['error' => 'Administration uniquement.'], 403);
+        }
+        $contacts = new FirmContacts($this->app, $this->directory);
+        $items = $contacts->proposals();
+        if ($request->method === 'GET') {
+            return Response::json(['proposals' => array_values($items)]);
+        }
+        $item = $items[$request->routeParameters['id']] ?? null;
+        if (!$item) {
+            return Response::json(['error' => 'Proposition expirée ou modifiée.'], 409);
+        }
+        $action = $request->parsedBody['action'] ?? null;
+        if (!in_array($action, ['approved', 'rejected', 'blocked', 'restore'], true)) {
+            return Response::json(['error' => 'Décision inconnue.'], 422);
+        }
+        if ($action === 'approved' && ($request->parsedBody['verified'] ?? false) !== true) {
+            return Response::json(['error' => 'Vérifiez le cabinet, les coordonnées et le droit de diffusion.'], 422);
+        }
+        return $contacts->decide($item, $action, $admin->id)
+            ? Response::json(['updated' => true])
+            : Response::json(['error' => 'Décision incompatible avec le blocage.'], 409);
     }
 
     public function review(Request $request): Response

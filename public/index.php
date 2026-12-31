@@ -225,6 +225,8 @@ $router->get('/claims/{id}', [$claims, 'manage']);
 $router->post('/claims/{id}', [$claims, 'manage']);
 $router->put('/claims/{id}', [$claims, 'manage']);
 $router->post('/claims/{id}/report', [$claims, 'report']);
+$router->get('/admin/firm-contacts', [$claims, 'firmContacts']);
+$router->post('/admin/firm-contacts/{id}', [$claims, 'firmContacts']);
 $router->get('/admin/claims', [$claims, 'review']);
 $router->post('/admin/claims/{id}', [$claims, 'review']);
 $router->get('/auth/me', [$identity, 'me']);

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Infrastructure\Http\Controller;
 
+use App\Application\Lawyer\FirmOffices;
 use App\Infrastructure\Lawyer\Persistence\DirectoryCatalog;
+use App\Infrastructure\Lawyer\Persistence\FirmContacts;
 use App\Infrastructure\Lawyer\Persistence\ProfessionalContacts;
 use App\Presentation\Http\DirectoryLinks;
 use App\Presentation\Http\DirectoryPage;
@@ -82,7 +84,12 @@ final class PublicDirectoryController
             ORDER BY city_key, postal_code, street, last_name, first_name, public_id');
         $statement->execute([$siren]);
         $members = $statement->fetchAll(PDO::FETCH_ASSOC);
-        return $members ? Response::html(DirectoryPage::firm($siren, $members)) : self::missing();
+        if (!$members) {
+            return self::missing();
+        }
+        $groups = FirmOffices::group($members);
+        $contacts = new FirmContacts($this->app, $this->directory);
+        return Response::html(DirectoryPage::firm($siren, $members, $groups, $contacts->published($siren, $groups)));
     }
 
     private ?DirectoryCatalog $catalog = null;
