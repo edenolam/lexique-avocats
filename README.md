@@ -317,6 +317,19 @@ La requête Overpass télécharge les cabinets français identifiés par `office
 
 La revendication ne crée pas de deuxième fiche et n’active pas de créneau de rendez-vous.
 
+### Retrait d’une fiche CNB après vérification de la demande
+
+Le masquage des coordonnées laisse la fiche visible. Pour retirer toute la fiche publique, vérifier l’identité du demandeur et la fiche visée. Sur Hostinger, depuis la racine du déploiement, remplacer l’identifiant d’exemple par les 16 caractères hexadécimaux qui suivent le dernier `-c` de l’URL.
+
+```bash
+cd "$HOME/lexique-avocats"
+python3 -B current/bin/build-directory.py --withdraw "$PWD" 0123456789abcdef
+```
+
+La commande prend le verrou du déploiement, reconstruit les index sur une copie et remplace l’annuaire. Contrôler ensuite le retour HTTP 404 de l’ancienne URL et l’absence dans la recherche. Vérifier séparément les comptes, coordonnées, demandes, sauvegardes et éventuelles copies indexées par les moteurs.
+
+Conserver le registre privé `var/database/oppositions.sqlite` lors des migrations et sauvegardes. Une empreinte du nom, du prénom et de la date de serment (à défaut, du barreau) sert à filtrer les nouveaux imports avant géocodage. Une modification de ces données peut empêcher le rapprochement. En cas de correspondances multiples, le traitement s’arrête pour contrôle manuel. Après restauration, vérifier les oppositions avant remise en ligne. Pour une reconstruction hors du dossier habituel, fournir la base précédente comme quatrième argument du script afin de retrouver le registre.
+
 ### Coordonnées professionnelles des établissements
 
 La migration `012_firm_contacts.sql` est appliquée par `php bin/migrate.php`. L’actualisation CNB existante reconstruit aussi les propositions de cabinets, même quand l’export national reste inchangé. Pour actualiser localement uniquement les coordonnées, lancer `python3 -B bin/contacts.py var/database` après la migration et l’import CNB. Le flux OpenStreetMap est téléchargé sans transmettre les fiches des avocats.
