@@ -1,5 +1,8 @@
 """Build an isolated CNB snapshot. Only office addresses go to IGN."""
 import csv
+import os
+import shutil
+import tempfile
 import datetime
 import hashlib
 import io
@@ -88,8 +91,60 @@ def index_profiles(db, previous=None):
             db.execute("UPDATE directory SET public_id=? WHERE rowid=?", (token, row[0]))
 
 
+def opposition_key(bar, last, first, oath):
+    # A change of office should not republish a profile.
+    identity = (normalize(last), normalize(first), oath or normalize(bar))
+    return hashlib.sha256(repr(identity).encode()).hexdigest()
+
+
+def exclusions(directory):
+    path = directory / "oppositions.sqlite"
+    if not path.exists():
+        return set()
+    db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+    try:
+        return {row[0] for row in db.execute("SELECT fingerprint FROM exclusions")}
+    finally:
+        db.close()
+
+
+def withdraw(directory, token):
+    if not re.fullmatch(r"[a-f0-9]{16}", token):
+        raise ValueError("Identifiant CNB invalide")
+    live = directory / "cnb.sqlite"
+    with tempfile.TemporaryDirectory(dir=str(directory)) as folder:
+        candidate = pathlib.Path(folder) / "cnb.sqlite"
+        shutil.copyfile(str(live), str(candidate))
+        db = sqlite3.connect(str(candidate))
+        try:
+            db.create_function("identity_key", 4, opposition_key)
+            expr = "identity_key(bar_name,last_name,first_name,oath_date)"
+            row = db.execute("SELECT " + expr + " FROM directory WHERE public_id=?", (token,)).fetchone()
+            if not row:
+                raise ValueError("Fiche absente")
+            if db.execute("SELECT count(*) FROM directory WHERE " + expr + "=?", row).fetchone()[0] != 1:
+                raise ValueError("Identité ambiguë, contrôle manuel requis")
+            db.execute("PRAGMA secure_delete=ON")
+            db.execute("DELETE FROM directory WHERE public_id=?", (token,))
+            db.commit()
+        finally:
+            db.close()
+        subprocess.check_call(["php", str(pathlib.Path(__file__).with_name("index-directory.php")), str(candidate)])
+        candidate.chmod(0o400)
+        registry = sqlite3.connect(str(directory / "oppositions.sqlite"))
+        try:
+            registry.execute("CREATE TABLE IF NOT EXISTS exclusions(fingerprint TEXT PRIMARY KEY)")
+            registry.execute("INSERT OR IGNORE INTO exclusions VALUES(?)", row)
+            registry.commit()
+        finally:
+            registry.close()
+        os.replace(str(candidate), str(live))
+
+
 def build(source, date, output, previous=None):
     datetime.datetime.strptime(date, "%Y-%m-%d")
+    blocked = exclusions(pathlib.Path(previous or output).parent)
+    excluded = set()
     records = []
     skipped = 0
     with open(source, encoding="cp1252", errors="replace", newline="") as stream:
@@ -114,6 +169,13 @@ def build(source, date, output, previous=None):
                 oath = datetime.datetime.strptime(row[12].strip(), "%Y%m%d").date().isoformat()
             except ValueError:
                 oath = None
+            if blocked:
+                fingerprint = opposition_key(bar, last, first, oath)
+                if fingerprint in blocked:
+                    if fingerprint in excluded:
+                        raise ValueError("Opposition ambiguë, contrôle manuel requis")
+                    excluded.add(fingerprint)
+                    continue
             languages = ", ".join(dict.fromkeys(v.strip() for v in row[13].split(",") if v.strip()))
             firm = row[3].strip()
             identifier = "".join(row[4].split())
@@ -148,7 +210,14 @@ def build(source, date, output, previous=None):
 
 
 if __name__ == "__main__":
-    if sys.argv[1] == "--index":
+    if sys.argv[1] == "--withdraw":
+        import fcntl
+        os.umask(0o077)
+        root = pathlib.Path(sys.argv[2]).resolve()
+        with (root / ".deploy.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            withdraw(root / "var/database", sys.argv[3])
+    elif sys.argv[1] == "--index":
         # Run on a private copy of an existing snapshot.
         with sqlite3.connect(sys.argv[2]) as connection:
             connection.execute("BEGIN")

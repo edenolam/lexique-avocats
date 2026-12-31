@@ -62,6 +62,35 @@ class DirectoryTest(unittest.TestCase):
                               ("/avocats/paris/droit-penal",), ("/barreaux/paris",)])
             db.close()
 
+    def test_withdrawal_survives_refresh_and_move(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            source = directory / "export.csv"
+            live = directory / "cnb.sqlite"
+            header = "NomBarreau;avNom;avPrenom;cbRaisonSociale;cbSiretSiren;cbAdresse1;cbAdresse2;cbCp;cbVille;spLibelle1;spLibelle2;spLibelle3;acDateSerment;avLang\n"
+            rows = "PARIS;TEST;Alice;;;Rue A;;75001;Paris;;;;20200229;FR\nPARIS;TEST;Bob;;;Rue B;;75002;Paris;;;;20200229;FR\n"
+            source.write_text(header + rows)
+            with patch.object(builder, "geocode", return_value={}) as geo:
+                builder.build(source, "2026-01-01", live)
+                with sqlite3.connect(live) as db:
+                    token = db.execute("SELECT public_id FROM directory WHERE first_name='Alice'").fetchone()[0]
+                db.close()
+                builder.withdraw(directory, token)
+                source.write_text(header + rows.replace("Rue A", "Rue C"))
+                new = directory / "next.sqlite"
+                builder.build(source, "2026-02-01", new, live)
+                geo.assert_called_with([("RUE B", "75002", "PARIS")])
+                for path in (live, new):
+                    with sqlite3.connect(path) as db:
+                        self.assertEqual(db.execute("SELECT firm_name,siren FROM directory").fetchone(), (None, None))
+                        self.assertEqual(db.execute("SELECT first_name FROM directory").fetchall(), [("Bob",)])
+                        self.assertEqual(db.execute("SELECT DISTINCT amount FROM browse_pages").fetchall(), [(1,)])
+                    db.close()
+
+                source.write_text(header + rows + rows.splitlines()[0].replace("Rue A", "Rue C"))
+                with self.assertRaisesRegex(ValueError, "ambiguë"):
+                    builder.build(source, "2026-03-01", directory / "ambiguous.sqlite", live)
+
     def test_ids_survive_reordering_and_unambiguous_moves(self):
         def snapshot(path, rows, prior=None):
             db = sqlite3.connect(path)
