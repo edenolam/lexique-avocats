@@ -200,6 +200,7 @@ final class DirectoryPage
             <h1>$heading</h1>
             $body
           </main>
+          <footer><a href="/faq">FAQ</a> <a href="/cgv">Conditions et CGV</a> <a href="/confidentialite">Confidentialité et RGPD</a></footer>
         </body></html>
         HTML;
     }

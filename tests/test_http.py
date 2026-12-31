@@ -26,7 +26,7 @@ class HttpTest(unittest.TestCase):
         for folder in ("config", "vendor"):
             (root / folder).symlink_to(ROOT / folder, target_is_directory=True)
         (root / "public").mkdir()
-        for name in ("index.php", "app.html"):
+        for name in ("index.php", "app.html", "faq.html", "cgv.html", "confidentialite.html"):
             shutil.copy(ROOT / "public" / name, root / "public")
         data = root / "var/database"
         data.mkdir(parents=True)
@@ -301,6 +301,20 @@ class HttpTest(unittest.TestCase):
         self.assertEqual(nearby["total"], 21)
         self.assertEqual(self.request("/lawyers?name=test00%20emilie&specialty_id=7")["lawyers"], first[:1])
         self.assertEqual(self.request("/lawyers?name=test00&specialty_id=2")["lawyers"], [])
+
+    def test_public_information_pages(self):
+        self.seed_directory()
+        profile = self.request("/lawyers?name=Test00")["lawyers"][0]["profile_url"]
+        for path in ("/", "/avocats/france", profile):
+            page = self.request(path)
+            self.assertIn('href="/faq"', page)
+            self.assertIn('href="/cgv"', page)
+            self.assertIn('href="/confidentialite"', page)
+        privacy = self.request("/confidentialite")
+        self.assertIn("mailto:contact@edenolam.com", privacy)
+        self.assertIn("LEXIQUE_AVOCATS_SESSION", privacy)
+        self.assertIn("Revendiquer cette fiche", self.request("/faq"))
+        self.assertIn("Conditions générales de vente", self.request("/cgv"))
 
     def test_canonical_profile_and_sitemap(self):
         self.seed_directory()

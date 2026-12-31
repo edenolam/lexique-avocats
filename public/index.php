@@ -160,6 +160,11 @@ $webApplication = static fn (Request $request) => Response::html(
 );
 $router->get('/', $webApplication);
 $router->get('/app', $webApplication);
+foreach (['faq', 'cgv', 'confidentialite'] as $page) {
+    $router->get('/' . $page, static fn (Request $request) => Response::html(
+        (string) file_get_contents(__DIR__ . '/' . $page . '.html')
+    ));
+}
 $router->get('/cabinets/{siren}', [$publicDirectory, 'firm']);
 $router->get("/barreaux", [$publicDirectory, "browse"]);
 $router->get("/barreaux/{bar}", [$publicDirectory, "browse"]);
