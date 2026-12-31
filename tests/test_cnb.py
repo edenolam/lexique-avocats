@@ -34,6 +34,13 @@ class DirectoryTest(unittest.TestCase):
         self.assertFalse(list(contacts.matches(db, [item])))
         db.close()
 
+    def test_siren_validation(self):
+        for value in ("732829320", "732 829 320", "73282932000074"):
+            self.assertEqual(builder.cabinet_siren(value), "732829320")
+        self.assertEqual(builder.cabinet_siren("012345674"), "012345674")
+        for value in ("", "000000000", "73282932", "73282932X", "732829321", "73282932000075"):
+            self.assertIsNone(builder.cabinet_siren(value))
+
     def test_public_details(self):
         with tempfile.TemporaryDirectory() as tmp:
             source = Path(tmp) / "export.csv"
@@ -41,11 +48,13 @@ class DirectoryTest(unittest.TestCase):
             source.write_text(
                 "NomBarreau;avNom;avPrenom;cbRaisonSociale;cbSiretSiren;cbAdresse1;cbAdresse2;"
                 "cbCp;cbVille;spLibelle1;spLibelle2;spLibelle3;acDateSerment;avLang\n"
-                "PARIS;TEST;Alice;;;1 rue Exemple;;75001;Paris;Droit pénal;;;20200229;Français, Anglais,Français\n",
+                "PARIS;TEST;Alice; Cabinet Étoile ;73282932000074;1 rue Exemple;;75001;Paris;Droit pénal;;;20200229;Français, Anglais,Français\n",
                 encoding="cp1252")
             with patch.object(builder, "geocode", return_value={}):
                 builder.build(source, "2026-12-15", target)
             db = sqlite3.connect(target)
+            self.assertEqual(db.execute("SELECT firm_name,siren FROM directory").fetchone(),
+                             ("Cabinet Étoile", "732829320"))
             self.assertEqual(db.execute("SELECT street,oath_date,languages,latitude FROM directory").fetchone(),
                              ("1 rue Exemple", "2020-02-29", "Français, Anglais", None))
             self.assertEqual(db.execute("SELECT path FROM browse_members ORDER BY path").fetchall(),
@@ -81,18 +90,27 @@ class DirectoryTest(unittest.TestCase):
             self.assertEqual(builder.geocode(offices), {offices[0]: (48, 2)})
 
     def test_refresh(self):
+        self.check_refresh("2024-01-01", True)
+
+    def test_upgrade_same_snapshot(self):
+        self.check_refresh("2025-01-01", False)
+
+    def check_refresh(self, previous, enriched):
         with tempfile.TemporaryDirectory() as tmp:
             directory = Path(tmp)
             live = directory / "cnb.sqlite"
 
-            def fixture(path, date, geo):
+            def fixture(path, date, geo, enriched=True):
                 db = sqlite3.connect(path)
                 db.execute("CREATE TABLE directory(snapshot,bar_name,latitude)")
                 db.executemany("INSERT INTO directory VALUES(?,?,?)", [(date, i, geo) for i in range(164)])
+                if enriched:
+                    db.execute("ALTER TABLE directory ADD COLUMN firm_name TEXT")
+                    db.execute("ALTER TABLE directory ADD COLUMN siren TEXT")
                 db.commit()
                 db.close()
 
-            fixture(live, "2024-01-01", 48)
+            fixture(live, previous, 48, enriched)
             original = live.read_bytes()
             data = b"sample"
             meta = json.dumps({"id": update.DATASET, "organization": {"id": "63442753831ff900a862b515"},
